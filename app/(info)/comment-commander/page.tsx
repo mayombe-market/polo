@@ -243,9 +243,8 @@ function MockupDelivery() {
           Mode de livraison
         </div>
         {[
-          { label: "Standard", price: "1 000 FCFA", delay: "24h – 48h", color: "#3B82F6", active: false },
-          { label: "Express", price: "2 000 FCFA", delay: "Même journée", color: "#F97316", active: true },
-          { label: "Inter-ville", price: "3 500 FCFA", delay: "24h – 96h", color: "#A855F7", active: false },
+          { label: "Livraison par le vendeur", price: "1 500 FCFA", delay: "4,2 km", color: "#F97316", active: true },
+          { label: "Retrait chez le vendeur", price: "Gratuit", delay: "Adresse du vendeur", color: "#3B82F6", active: false },
         ].map((m, i) => (
           <div key={i} style={{
             display: "flex", alignItems: "center", justifyContent: "space-between",
@@ -618,12 +617,12 @@ export default function CommentCommanderPage() {
       bg: "linear-gradient(135deg, #F9731608, #EF444408)",
       icon: "🚚",
       title: "Choisissez votre mode de livraison",
-      desc: "Trois options selon votre urgence et votre localisation. Si vous commandez chez un vendeur dans une autre ville, la livraison inter-ville s'applique automatiquement.",
+      desc: "C'est le vendeur qui livre. Partagez votre position : le prix de livraison de chaque vendeur s'affiche tout de suite. Sans position, le vendeur vous appelle pour fixer le prix. Vous pouvez aussi récupérer la commande chez lui.",
       tips: [],
       table: [
-        { label: "Standard", price: "1 000 FCFA", delay: "24h – 48h", color: "#3B82F6", note: "Même ville" },
-        { label: "Express", price: "2 000 FCFA", delay: "Même journée", color: "#F97316", note: "Même ville" },
-        { label: "Inter-ville", price: "3 500 FCFA", delay: "24h – 96h", color: "#A855F7", note: "Villes différentes" },
+        { label: "Livraison gratuite", price: "0 FCFA", delay: "Selon le vendeur", color: "#22C55E", note: "Offerte par le vendeur" },
+        { label: "Selon la distance", price: "Calculé", delay: "Votre position", color: "#F97316", note: "Base + prix au km" },
+        { label: "Retrait chez le vendeur", price: "Gratuit", delay: "Chez le vendeur", color: "#3B82F6", note: "Vous vous déplacez" },
       ],
       callouts: [],
       mockup: <MockupDelivery />,

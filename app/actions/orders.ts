@@ -1,5 +1,6 @@
 'use server'
 
+import { deliveryModeLabel } from '@/lib/vendorDelivery'
 import { revalidatePath } from 'next/cache'
 import { after } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
@@ -13,8 +14,8 @@ import { PLAN_PRICES } from '@/lib/planPrices'
 import { FEATURES } from '@/lib/featureFlags'
 import { computeNewEndDate, isSubscriptionExpiredPastGrace } from '@/lib/subscription'
 import { digitsOnly, isExactly10Digits, isValidTransactionId } from '@/lib/phonePaymentValidation'
-import { DELIVERY_FEE_INTER_URBAN } from '@/lib/checkoutSchema'
-import { orderRequiresInterUrbanDelivery, orderCityToProfileCity } from '@/lib/deliveryLocation'
+import { orderCityToProfileCity } from '@/lib/deliveryLocation'
+import { validateOrderDelivery } from '@/lib/vendorDeliveryServer'
 import {
     isBuyerPaymentNoticeType,
     type BuyerPaymentNoticeType,
@@ -214,7 +215,7 @@ export async function updateOrderStatus(orderId: string, newStatus: string) {
     // Notifier l'acheteur
     if (order.user_id && newStatus === 'shipped') {
         const productNames = (order.items || []).map((i: any) => i.name).join(', ')
-        const dlvLabel = order.delivery_mode === 'express' ? '⚡ Express 3-6H' : '📦 Standard'
+        const dlvLabel = deliveryModeLabel(order.delivery_mode)
         createNotification(order.user_id, 'order_shipped', `Colis expédié — ${dlvLabel}`, `${productNames} est en route vers vous !`, `/account/dashboard?tab=orders`, `${orderId}:shipped`).catch(err => console.error('[notif:shipped]', err))
     }
 
@@ -410,7 +411,7 @@ export async function adminConfirmPayment(orderId: string, adminTransactionId?: 
     } else {
         // ── Notifications commande produit ──
         const productNames = (order.items || []).map((i: any) => i.name).join(', ')
-        const dlvLabel = order.delivery_mode === 'express' ? '⚡ Express 3-6H' : '📦 Standard'
+        const dlvLabel = deliveryModeLabel(order.delivery_mode)
         const sellerIds = [...new Set((order.items || []).map((i: any) => i.seller_id).filter(Boolean))]
 
         // Notifier chaque vendeur impliqué — idempotent
@@ -1004,56 +1005,18 @@ export async function createOrder(input: {
         .select('id, subscription_plan, city')
         .in('id', sellerIds)
 
-    const sellerCityList = sellerIds.map((sid) => {
-        const row = sellerProfiles?.find((p) => p.id === sid)
-        return row?.city ?? null
-    })
-    const interUrban = orderRequiresInterUrbanDelivery(input.city, sellerCityList)
 
-    // Frais de livraison (validés côté serveur — recalculés, jamais fiables seuls depuis le client)
-    const VALID_LOCAL_FEES: Record<string, number> = { standard: 1000, express: 2000 }
-    const feeInput = Number(input.delivery_fee)
-    const modeInput = (input.delivery_mode || 'standard').trim()
-
-    let deliveryMode: string
-    let deliveryFee: number
-
-    if (modeInput === 'pickup' || modeInput === 'reserve_pickup') {
-        // Retrait / réservation en boutique : aucun frais
-        deliveryMode = modeInput
-        deliveryFee = 0
-        if (feeInput !== 0) {
-            return { error: 'Retrait en boutique : les frais de livraison doivent être 0 FCFA.' }
-        }
-    } else if (modeInput === 'vendor_delivery') {
-        // Livraison organisée par le vendeur : frais récupérés depuis son profil
-        const { data: vendorProfiles } = await supabase
-            .from('profiles')
-            .select('id, vendor_delivery_fee')
-            .in('id', sellerIds)
-        const totalVendorFee = (vendorProfiles || []).reduce(
-            (sum, p) => sum + (p.vendor_delivery_fee || 0), 0
-        )
-        deliveryMode = 'vendor_delivery'
-        deliveryFee = totalVendorFee
-        if (feeInput !== totalVendorFee) {
-            return { error: 'Frais de livraison vendeur invalides. Rafraîchissez la page.' }
-        }
-    } else if (interUrban) {
-        deliveryMode = 'inter_urban'
-        deliveryFee = DELIVERY_FEE_INTER_URBAN
-        if (modeInput !== 'inter_urban' || feeInput !== DELIVERY_FEE_INTER_URBAN) {
-            return {
-                error: 'Frais de livraison invalides pour une commande inter-ville (forfait 3 500 F). Rafraîchissez la page.',
-            }
-        }
-    } else {
-        deliveryMode = modeInput === 'express' ? 'express' : 'standard'
-        deliveryFee = VALID_LOCAL_FEES[deliveryMode]
-        if (modeInput === 'inter_urban' || feeInput !== deliveryFee) {
-            return { error: 'Frais de livraison invalides. Rafraîchissez la page.' }
-        }
-    }
+    // Frais de livraison : recalculés côté serveur à partir des réglages de chaque vendeur
+    const delivery = await validateOrderDelivery(supabase, sellerIds, {
+        mode: input.delivery_mode,
+        fee: Number(input.delivery_fee ?? 0),
+        city: input.city,
+        latitude: input.latitude,
+        longitude: input.longitude,
+    }, true)
+    if ('error' in delivery) return { error: delivery.error }
+    const deliveryMode = delivery.mode
+    const deliveryFee = delivery.fee
 
     const serverTotal = itemsTotal + deliveryFee
 
@@ -1139,6 +1102,8 @@ export async function createOrder(input: {
         landmark: input.landmark || null,
         delivery_mode: deliveryMode,
         delivery_fee: deliveryFee,
+        delivery_breakdown: delivery.breakdown,
+        delivery_fee_to_agree: delivery.toAgree,
         ...(reservationExpiresAt ? { reservation_expires_at: reservationExpiresAt } : {}),
         ...(input.latitude != null && input.longitude != null ? {
             delivery_location_type: 'gps',

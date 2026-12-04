@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 
 const features = [
   {
-    title: "Livraison rapide et fiable",
-    desc: "Nous livrons vos produits en ville et dans les zones périphériques, grâce à notre réseau de partenaires logistiques fiables.",
+    title: "Livrée par le vendeur",
+    desc: "Chaque vendeur livre lui-même ses commandes. Il vous appelle pour organiser la livraison.",
     color: "#E8A838",
   },
   {
@@ -15,39 +15,43 @@ const features = [
     color: "#3B82F6",
   },
   {
-    title: "Sécurité et soin",
-    desc: "Chaque produit est emballé avec soin pour garantir qu'il arrive chez vous en parfait état.",
+    title: "Partagez votre position",
+    desc: "En partageant votre position au moment de commander, le prix est calculé tout de suite et le vendeur vous trouve plus facilement.",
     color: "#A855F7",
   },
 ];
 
 const deliveryOptions = [
   {
-    title: "Livraison standard",
-    price: "1 000 FCFA",
-    delay: "24h – 48h",
-    detail: "Même ville que le vendeur",
-    color: "#3B82F6",
+    title: "Livraison gratuite",
+    delay: "0 FCFA",
+    detail: "Quand le vendeur offre la livraison",
+    color: "#22C55E",
   },
   {
-    title: "Livraison express",
-    price: "2 000 FCFA",
-    delay: "Même journée",
-    detail: "Même ville que le vendeur",
+    title: "Selon la distance",
+    delay: "Prix calculé",
+    detail: "Prix de départ + prix au km, fixés par le vendeur",
     color: "#E8A838",
   },
   {
-    title: "Livraison inter-ville",
-    price: "3 500 FCFA",
-    delay: "24h – 96h (max 4 jours)",
-    detail: "Vendeur dans une autre ville",
+    title: "Frais à convenir",
+    delay: "Par téléphone",
+    detail: "Sans position partagée, le vendeur vous appelle pour fixer le prix",
+    color: "#3B82F6",
+  },
+  {
+    title: "Retrait chez le vendeur",
+    delay: "Gratuit",
+    detail: "Vous récupérez votre commande chez lui",
     color: "#A855F7",
   },
 ];
 
 const pricingInfo = [
-  "Les frais de livraison sont fixes et affichés avant validation de la commande",
-  "La livraison inter-ville s'applique automatiquement si le vendeur est dans une ville différente de la vôtre",
+  "Le prix de livraison de chaque vendeur est affiché avant de valider la commande",
+  "Les frais de livraison se règlent directement avec le vendeur",
+  "Dans une autre ville, la livraison dépend du vendeur : prix fixe s'il livre, sinon retrait chez lui",
 ];
 
 const trackingSteps = [
@@ -159,10 +163,10 @@ export default function LivraisonPage() {
           </div>
           <div>
             <div style={{ fontSize: 16, fontWeight: 700, color: "#E8A838", marginBottom: 2 }}>
-              Livraison partout au Congo
+              Livraison par le vendeur
             </div>
             <div style={{ fontSize: 14, color: "#666", lineHeight: 1.6 }}>
-              Rapide, fiable et soignée. Vos produits livrés jusque chez vous.
+              Le vendeur vous livre lui-même, ou vous récupérez votre commande chez lui.
             </div>
           </div>
         </div>

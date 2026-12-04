@@ -173,15 +173,18 @@ export default function CartPage() {
     }
 
     const handleCheckout = async () => {
+        // Tunnel unique : la page /checkout gère la livraison par vendeur (connecté ou invité)
+        if (FEATURES.guestCheckout) {
+            router.push('/checkout')
+            return
+        }
         const u = await checkUser()
         if (!u) {
-            if (FEATURES.guestCheckout) {
-                router.push('/checkout')
-                return
-            }
             setIsAuthOpen(true)
             return
         }
+        router.push('/checkout')
+        return
         const { data: prof } = await supabase
             .from('profiles')
             .select('city, phone, whatsapp_number')

@@ -1,30 +1,22 @@
 'use client'
 
 import '@/lib/zod-jitless'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import CloudinaryImage from '@/app/components/CloudinaryImage'
 import { useRouter } from 'next/navigation'
 import { useForm, type DefaultValues } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { safeGetUser, withTimeout } from '@/lib/supabase-utils'
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
-import {
-    CheckoutSchema,
-    CheckoutType,
-    DELIVERY_FEES,
-    DELIVERY_FEE_INTER_URBAN,
-    INTER_URBAN_DELIVERY_TIMELINE,
-} from '@/lib/checkoutSchema'
-import {
-    orderRequiresInterUrbanDelivery,
-    profileCityToCheckoutDisplay,
-    INTER_URBAN_AT_LOCATION_WARNING,
-    getFirstInterUrbanSellerCityDisplay,
-} from '@/lib/deliveryLocation'
+import { CheckoutSchema, CheckoutType } from '@/lib/checkoutSchema'
+import { profileCityToCheckoutDisplay } from '@/lib/deliveryLocation'
+import { haversineKm, type VendorDeliveryQuote } from '@/lib/vendorDelivery'
+import type { CartDeliveryQuote } from '@/lib/vendorDeliveryServer'
+import { quoteCartDelivery } from '@/app/actions/vendorDelivery'
 import { DELIVERY_CITY_LIST, DELIVERY_LOCATIONS } from '@/lib/deliveryZones'
 import { useCart } from '@/hooks/userCart'
 import Link from 'next/link'
-import { MapPin, Phone, Truck, CreditCard, ShieldCheck, Loader2, ArrowRight, Zap, Package, Clock, Navigation, CheckCircle2, Smartphone, Banknote, Trash2, Minus, Plus } from 'lucide-react'
+import { MapPin, Phone, Truck, CreditCard, ShieldCheck, Loader2, ArrowRight, Navigation, CheckCircle2, Smartphone, Banknote, Trash2, Minus, Plus } from 'lucide-react'
 import { getVendorPaymentNumbers } from '@/app/actions/vendorPayment'
 import { sendOrderConfirmationEmail } from '@/app/actions/emails'
 import { createOrder as createOrderAction } from '@/app/actions/orders'
@@ -33,8 +25,6 @@ import dynamic from 'next/dynamic'
 import CompleteProfileGateModal from '@/app/components/CompleteProfileGateModal'
 const AuthModal = dynamic(() => import('@/app/components/AuthModal'), { ssr: false })
 import CitySelectModal from '@/app/components/checkout/CitySelectModal'
-import InterUrbanPrePaymentModal from '@/app/components/checkout/InterUrbanPrePaymentModal'
-import InterUrbanWarningModal from '@/app/components/checkout/InterUrbanWarningModal'
 import { FEATURES } from '@/lib/featureFlags'
 import {
     MtnMomoLogo,
@@ -46,12 +36,17 @@ import type { GuestOrderInput } from '@/app/actions/guestOrders'
 import { trackBehaviorEvent } from '@/app/actions/behaviorAnalytics'
 import { captureAnalyticsContext } from '@/lib/analytics'
 
-function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
-    const R = 6371
-    const dLat = (lat2 - lat1) * Math.PI / 180
-    const dLon = (lon2 - lon1) * Math.PI / 180
-    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2
-    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+/** Libellé du prix de livraison d'un vendeur */
+function quoteLabel(q: VendorDeliveryQuote): string {
+    if (q.kind === 'fee') {
+        if (q.fee === 0) return 'Gratuite'
+        const parts = [`${q.fee.toLocaleString('fr-FR')} F`]
+        if (q.km != null) parts.push(`${q.km.toLocaleString('fr-FR')} km`)
+        if (q.intercity) parts.push('autre ville')
+        return parts.join(' · ')
+    }
+    if (q.kind === 'to_agree') return 'À convenir'
+    return q.reason === 'other_city' ? 'Ne livre pas dans votre ville' : 'Retrait seulement'
 }
 
 const CHECKOUT_DEFAULTS: DefaultValues<CheckoutType> = {
@@ -70,12 +65,6 @@ export default function CheckoutPage() {
     const [isGuestMode, setIsGuestMode] = useState(false)
     const [profileGateOpen, setProfileGateOpen] = useState(false)
     const [needsCity, setNeedsCity] = useState(false)
-    const [interUrbanPreAlertModalOpen, setInterUrbanPreAlertModalOpen] = useState(false)
-    const [interUrbanPreAlertAccepted, setInterUrbanPreAlertAccepted] = useState(false)
-    const [interUrbanPreAlertDismissed, setInterUrbanPreAlertDismissed] = useState(false)
-    const [interUrbanModalOpen, setInterUrbanModalOpen] = useState(false)
-    const [interUrbanAccepted, setInterUrbanAccepted] = useState(false)
-    const [interUrbanModalDismissed, setInterUrbanModalDismissed] = useState(false)
     const [userEmail, setUserEmail] = useState('')
     // Écran intermédiaire : l'acheteur doit saisir son ID de transaction MTN manuellement
     const [manualPayStep, setManualPayStep] = useState(false)
@@ -119,7 +108,7 @@ export default function CheckoutPage() {
         [cart]
     )
     const isPatisserieOrder = useMemo(
-        () => cart.length > 0 && cart.every(i => i.shop_type === 'patisserie'),
+        () => FEATURES.patisserie && cart.length > 0 && cart.every(i => i.shop_type === 'patisserie'),
         [cart]
     )
     const [sellerCities, setSellerCities] = useState<Record<string, string | null>>({})
@@ -174,91 +163,74 @@ export default function CheckoutPage() {
         return { mtn: allHaveMtn, airtel: allHaveAirtel, noneConfigured, allAcceptCod, loading: false }
     }, [sellerIds, vendorNumbers])
 
-    // Computed: delivery options offered by vendors
-    const vendorDeliveryOptions = useMemo(() => {
-        const loaded = sellerIds.length > 0 && sellerIds.every(sid => sid in vendorNumbers)
-        if (!loaded) return { hasPickup: false, hasVendorDelivery: false, vendorDeliveryFee: 0, pickupAddresses: [] as string[], loading: true }
-        const hasPickup = sellerIds.some(sid => !!vendorNumbers[sid]?.vendor_pickup_address)
-        const vendorDeliveryFee = sellerIds.reduce((sum, sid) => sum + (vendorNumbers[sid]?.vendor_delivery_fee ?? 0), 0)
-        const hasVendorDelivery = sellerIds.some(sid => vendorNumbers[sid]?.vendor_delivery_fee != null)
-        const pickupAddresses = sellerIds
-            .map(sid => vendorNumbers[sid]?.vendor_pickup_address)
-            .filter(Boolean) as string[]
-        return { hasPickup, hasVendorDelivery, vendorDeliveryFee, pickupAddresses, loading: false }
-    }, [sellerIds, vendorNumbers])
+    // Livraison : devis calculé par le serveur pour chaque vendeur du panier
+    const [cartDelivery, setCartDelivery] = useState<CartDeliveryQuote | null>(null)
+    const [deliveryQuoteLoading, setDeliveryQuoteLoading] = useState(false)
+    const [deliveryQuoteError, setDeliveryQuoteError] = useState(false)
 
-    const needsInterUrbanDelivery = useMemo(
-        () =>
-            orderRequiresInterUrbanDelivery(
-                watchedCity,
-                sellerIds.map((id) => sellerCities[id])
-            ),
-        [watchedCity, sellerIds, sellerCities]
+    useEffect(() => {
+        if (isPatisserieOrder || sellerIds.length === 0) {
+            setCartDelivery(null)
+            setDeliveryQuoteLoading(false)
+            return
+        }
+        let cancelled = false
+        setDeliveryQuoteLoading(true)
+        const timer = setTimeout(async () => {
+            try {
+                const res = await quoteCartDelivery({
+                    sellerIds,
+                    city: watchedCity || null,
+                    latitude: buyerGps?.lat ?? null,
+                    longitude: buyerGps?.lng ?? null,
+                })
+                if (cancelled) return
+                if ('error' in res) {
+                    setCartDelivery(null)
+                    setDeliveryQuoteError(true)
+                } else {
+                    setCartDelivery(res)
+                    setDeliveryQuoteError(false)
+                }
+            } catch {
+                if (!cancelled) {
+                    setCartDelivery(null)
+                    setDeliveryQuoteError(true)
+                }
+            } finally {
+                if (!cancelled) setDeliveryQuoteLoading(false)
+            }
+        }, 250)
+        return () => {
+            cancelled = true
+            clearTimeout(timer)
+        }
+    }, [sellerIds, watchedCity, buyerGps, isPatisserieOrder])
+
+    // Mode par défaut : livraison par le vendeur si possible, sinon retrait.
+    // Tant que le client n'a pas choisi lui-même, on suit le devis.
+    const deliveryChosenByUser = useRef(false)
+    const chooseDelivery = (mode: 'vendor_delivery' | 'pickup') => {
+        deliveryChosenByUser.current = true
+        setValue('delivery_mode', mode, { shouldValidate: true })
+    }
+    useEffect(() => {
+        if (isPatisserieOrder || deliveryQuoteLoading) return
+        if (!cartDelivery && !deliveryQuoteError) return // devis pas encore reçu
+        const current = getValues('delivery_mode')
+        const canDeliver = !!cartDelivery?.canDeliver
+        if (deliveryChosenByUser.current) {
+            if (current === 'vendor_delivery' && !canDeliver) setValue('delivery_mode', 'pickup')
+            return
+        }
+        const next = canDeliver ? 'vendor_delivery' : 'pickup'
+        if (current !== next) setValue('delivery_mode', next)
+    }, [cartDelivery, deliveryQuoteLoading, deliveryQuoteError, isPatisserieOrder, getValues, setValue])
+
+    const pickupAddresses = useMemo(
+        () => (cartDelivery?.lines || []).filter(l => l.pickup_address).map(l => ({ shop: l.shop_name, address: l.pickup_address as string })),
+        [cartDelivery]
     )
-
-    const interUrbanFlowActive = needsInterUrbanDelivery && interUrbanAccepted
-
-    const interUrbanSellerLabel = useMemo(
-        () => getFirstInterUrbanSellerCityDisplay(watchedCity, sellerIds, sellerCities),
-        [watchedCity, sellerIds, sellerCities]
-    )
-
-    useEffect(() => {
-        if (!needsInterUrbanDelivery) {
-            setInterUrbanPreAlertAccepted(false)
-            setInterUrbanPreAlertDismissed(false)
-            setInterUrbanAccepted(false)
-            setInterUrbanModalDismissed(false)
-        }
-    }, [needsInterUrbanDelivery])
-
-    useEffect(() => {
-        setInterUrbanModalDismissed(false)
-        setInterUrbanPreAlertDismissed(false)
-        setInterUrbanPreAlertAccepted(false)
-    }, [watchedCity])
-
-    useEffect(() => {
-        if (
-            needsInterUrbanDelivery &&
-            !needsCity &&
-            !interUrbanPreAlertAccepted &&
-            !interUrbanPreAlertDismissed
-        ) {
-            setInterUrbanPreAlertModalOpen(true)
-        } else {
-            setInterUrbanPreAlertModalOpen(false)
-        }
-    }, [
-        needsInterUrbanDelivery,
-        needsCity,
-        interUrbanPreAlertAccepted,
-        interUrbanPreAlertDismissed,
-    ])
-
-    useEffect(() => {
-        if (
-            needsInterUrbanDelivery &&
-            interUrbanPreAlertAccepted &&
-            !interUrbanAccepted &&
-            !interUrbanModalDismissed
-        ) {
-            setInterUrbanModalOpen(true)
-        } else if (!needsInterUrbanDelivery || interUrbanAccepted) {
-            setInterUrbanModalOpen(false)
-        }
-    }, [
-        needsInterUrbanDelivery,
-        interUrbanPreAlertAccepted,
-        interUrbanAccepted,
-        interUrbanModalDismissed,
-    ])
-
-    useEffect(() => {
-        if (!needsInterUrbanDelivery && getValues('delivery_mode') === 'inter_urban') {
-            resetField('delivery_mode')
-        }
-    }, [needsInterUrbanDelivery, getValues, resetField])
 
     useEffect(() => {
         if (isPatisserieOrder) setValue('delivery_mode', 'standard')
@@ -287,13 +259,12 @@ export default function CheckoutPage() {
 
     const deliveryFee = isPatisserieOrder
         ? (patisserieDeliveryFee ?? 0)
-        : selectedDelivery === 'inter_urban'
-            ? DELIVERY_FEE_INTER_URBAN
-            : selectedDelivery === 'standard' || selectedDelivery === 'express'
-              ? DELIVERY_FEES[selectedDelivery]
-              : selectedDelivery === 'vendor_delivery'
-                ? vendorDeliveryOptions.vendorDeliveryFee
-                : 0   // pickup = 0, fallback = 0
+        : selectedDelivery === 'vendor_delivery' && cartDelivery
+            ? cartDelivery.deliveryFee
+            : 0
+    const deliveryFeeToAgree = !isPatisserieOrder && selectedDelivery === 'vendor_delivery' && !!cartDelivery?.feeToAgree
+    // La position du client permettrait de calculer un prix encore « à convenir »
+    const gpsWouldHelp = !buyerGps && !!cartDelivery?.lines.some(l => l.quote.kind === 'to_agree' && l.quote.reason === 'no_buyer_gps')
     const grandTotal = total + deliveryFee
 
     // ─── Analytics helper ────────────────────────────────────────────────────
@@ -379,7 +350,8 @@ export default function CheckoutPage() {
             return
         }
 
-        if (needsInterUrbanDelivery && (!interUrbanPreAlertAccepted || !interUrbanAccepted)) {
+        if (!isPatisserieOrder && formData.delivery_mode === 'vendor_delivery' && (deliveryQuoteLoading || !cartDelivery?.canDeliver)) {
+            alert('Calcul de la livraison en cours… Réessayez dans une seconde.')
             return
         }
 
@@ -391,15 +363,7 @@ export default function CheckoutPage() {
                 alert('Le paiement Mobile Money est temporairement indisponible. Veuillez sélectionner un autre mode de paiement.')
                 return
             }
-            const currentDeliveryFee = isPatisserieOrder && patisserieDeliveryFee !== null
-                ? patisserieDeliveryFee
-                : formData.delivery_mode === 'inter_urban'
-                    ? DELIVERY_FEE_INTER_URBAN
-                    : formData.delivery_mode === 'vendor_delivery'
-                        ? vendorDeliveryOptions.vendorDeliveryFee
-                        : formData.delivery_mode === 'pickup'
-                            ? 0
-                            : DELIVERY_FEES[formData.delivery_mode as 'standard' | 'express'] ?? 0
+            const currentDeliveryFee = deliveryFee
             setSavedFormData(formData)
             setSavedTotal(total + currentDeliveryFee)
             setTxCode('')
@@ -414,15 +378,7 @@ export default function CheckoutPage() {
 
         setLoading(true)
         try {
-            const currentDeliveryFee = isPatisserieOrder && patisserieDeliveryFee !== null
-                ? patisserieDeliveryFee
-                : formData.delivery_mode === 'inter_urban'
-                    ? DELIVERY_FEE_INTER_URBAN
-                    : formData.delivery_mode === 'vendor_delivery'
-                        ? vendorDeliveryOptions.vendorDeliveryFee
-                        : formData.delivery_mode === 'pickup'
-                            ? 0
-                            : DELIVERY_FEES[formData.delivery_mode as 'standard' | 'express'] ?? 0
+            const currentDeliveryFee = deliveryFee
             const totalWithDelivery = total + currentDeliveryFee
 
             const items = cart.map(item => ({
@@ -454,6 +410,8 @@ export default function CheckoutPage() {
                     payment_method: formData.payment_method === 'cod' ? 'cash' : formData.payment_method as 'mobile_money' | 'airtel_money' | 'cash',
                     delivery_mode: formData.delivery_mode as GuestOrderInput['delivery_mode'],
                     delivery_fee: currentDeliveryFee,
+                    latitude: buyerGps?.lat ?? null,
+                    longitude: buyerGps?.lng ?? null,
                     items,
                     idempotency_key: idempotencyKey,
                     utm_source: utmCtx.utm_source,
@@ -583,15 +541,7 @@ export default function CheckoutPage() {
             void trackBehaviorEvent({ session_id: ctxTx.session_id, event_type: 'payment_declaration_submitted', user_type: isGuestMode ? 'guest' : isLoggedIn ? 'connected' : 'anonymous', source: ctxTx.source, metadata: { payment_method: savedFormData.payment_method } })
         }
         try {
-            const currentDeliveryFee = isPatisserieOrder && patisserieDeliveryFee !== null
-                ? patisserieDeliveryFee
-                : savedFormData.delivery_mode === 'inter_urban'
-                    ? DELIVERY_FEE_INTER_URBAN
-                    : savedFormData.delivery_mode === 'vendor_delivery'
-                        ? vendorDeliveryOptions.vendorDeliveryFee
-                        : savedFormData.delivery_mode === 'pickup'
-                            ? 0
-                            : DELIVERY_FEES[savedFormData.delivery_mode as 'standard' | 'express'] ?? 0
+            const currentDeliveryFee = deliveryFee
             const totalWithDelivery = total + currentDeliveryFee
 
             const items = cart.map(item => ({
@@ -649,6 +599,8 @@ export default function CheckoutPage() {
                     payment_method: paymentMethod,
                     delivery_mode: savedFormData.delivery_mode as GuestOrderInput['delivery_mode'],
                     delivery_fee: currentDeliveryFee,
+                    latitude: buyerGps?.lat ?? null,
+                    longitude: buyerGps?.lng ?? null,
                     items,
                     transaction_id: isMultiVendorTx ? undefined : singleDigits,
                     vendor_payment_info: Object.keys(vendorPaymentInfo).length > 0 ? vendorPaymentInfo : undefined,
@@ -1038,31 +990,6 @@ export default function CheckoutPage() {
                     setValue('city', c)
                 }}
             />
-            <InterUrbanPrePaymentModal
-                open={interUrbanPreAlertModalOpen}
-                onContinue={() => {
-                    setInterUrbanPreAlertAccepted(true)
-                    setInterUrbanPreAlertDismissed(false)
-                }}
-                onCancel={() => {
-                    setInterUrbanPreAlertDismissed(true)
-                }}
-            />
-            <InterUrbanWarningModal
-                open={interUrbanModalOpen}
-                buyerCity={watchedCity || ''}
-                sellerCity={interUrbanSellerLabel}
-                onAccept={() => {
-                    setInterUrbanAccepted(true)
-                    setInterUrbanModalOpen(false)
-                    setInterUrbanModalDismissed(false)
-                    setValue('delivery_mode', 'inter_urban')
-                }}
-                onCancel={() => {
-                    setInterUrbanModalOpen(false)
-                    setInterUrbanModalDismissed(true)
-                }}
-            />
             <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12">
 
                 {/* COLONNE GAUCHE : FORMULAIRE */}
@@ -1144,20 +1071,6 @@ export default function CheckoutPage() {
                                 </div>
                                 {errors.district && <p className="text-red-500 text-[9px] font-black uppercase ml-2">{errors.district.message}</p>}
                             </div>
-
-                            {needsInterUrbanDelivery && watchedCity ? (
-                                <div
-                                    className="p-4 rounded-2xl border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/40"
-                                    role="alert"
-                                >
-                                    <p className="text-[10px] font-black uppercase tracking-widest text-amber-800 dark:text-amber-200 mb-1">
-                                        Inter-ville
-                                    </p>
-                                    <p className="text-[11px] font-bold text-amber-900 dark:text-amber-100 leading-snug">
-                                        {INTER_URBAN_AT_LOCATION_WARNING}
-                                    </p>
-                                </div>
-                            ) : null}
 
                             {/* Point de repère */}
                             <div className="space-y-1">
@@ -1255,223 +1168,137 @@ export default function CheckoutPage() {
                                         <p className="text-red-500 text-[10px] font-bold text-center">{gpsError}</p>
                                     )}
                                 </>
-                            ) : needsInterUrbanDelivery && !interUrbanAccepted ? (
-                                <div
-                                    className="p-6 rounded-3xl border-2 border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/30 space-y-3"
-                                    role="status"
-                                >
-                                    <p className="text-[11px] font-bold text-amber-900 dark:text-amber-100 text-center leading-relaxed">
-                                        Livraison inter-ville : d&apos;abord l&apos;alerte « ville différente », puis les
-                                        frais forfaitaires. Utilise les boutons ci-dessous si tu as fermé une fenêtre.
-                                    </p>
-                                    {!interUrbanPreAlertAccepted && interUrbanPreAlertDismissed ? (
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setInterUrbanPreAlertDismissed(false)
-                                            }}
-                                            className="w-full rounded-2xl bg-orange-600 py-3 text-[10px] font-black uppercase tracking-widest text-white hover:bg-orange-700"
-                                        >
-                                            Voir l&apos;alerte ville différente
-                                        </button>
-                                    ) : null}
-                                    {interUrbanPreAlertAccepted && interUrbanModalDismissed ? (
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setInterUrbanModalDismissed(false)
-                                            }}
-                                            className="w-full rounded-2xl bg-amber-600 py-3 text-[10px] font-black uppercase tracking-widest text-white hover:bg-amber-700"
-                                        >
-                                            Voir les frais inter-ville
-                                        </button>
-                                    ) : null}
-                                </div>
-                            ) : interUrbanFlowActive ? (
-                                <>
-                                    <input type="hidden" {...register('delivery_mode')} />
-                                    <div className="p-6 rounded-3xl border-2 border-amber-400 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/30">
-                                        <p className="font-black text-lg text-amber-900 dark:text-amber-100 text-center italic">
-                                            {DELIVERY_FEE_INTER_URBAN.toLocaleString('fr-FR')} FCFA
-                                        </p>
-                                        <p className="text-[10px] font-black uppercase text-amber-800/90 dark:text-amber-200 text-center mt-2 tracking-wide">
-                                            Livraison inter-ville
-                                        </p>
-                                        <p className="text-[11px] font-bold text-amber-950/80 dark:text-amber-100/90 text-center mt-4 leading-relaxed">
-                                            {INTER_URBAN_DELIVERY_TIMELINE}
-                                        </p>
-                                    </div>
-                                </>
                             ) : (
                                 <>
-                                    {/* RETRAIT EN BOUTIQUE */}
-                                    {vendorDeliveryOptions.hasPickup && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setValue('delivery_mode', 'pickup')}
-                                            className={`w-full flex items-center justify-between p-5 rounded-3xl border-2 cursor-pointer transition-all text-left ${selectedDelivery === 'pickup'
-                                                ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-500/5'
-                                                : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
-                                                }`}
-                                        >
-                                            <div className="flex items-center gap-4">
-                                                <div className="w-12 h-12 bg-blue-500/10 rounded-2xl flex items-center justify-center">
-                                                    <MapPin size={22} className="text-blue-500" />
-                                                </div>
-                                                <div>
-                                                    <div className="flex items-center gap-2">
-                                                        <p className="font-black uppercase text-xs italic">Retrait en boutique</p>
-                                                        <span className="text-[8px] font-black bg-blue-100 dark:bg-blue-500/10 text-blue-600 px-2 py-0.5 rounded-full uppercase">Gratuit</span>
-                                                    </div>
-                                                    <p className="text-[10px] font-bold text-slate-500 uppercase mt-1">
-                                                        {vendorDeliveryOptions.pickupAddresses[0] || 'Adresse fournie par le vendeur'}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                            <div className="text-right flex items-center gap-3">
-                                                <p className="font-black italic text-sm text-blue-500">0 F</p>
-                                                <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${selectedDelivery === 'pickup' ? 'border-blue-500 bg-blue-500' : 'border-slate-300 dark:border-slate-600'}`}>
-                                                    {selectedDelivery === 'pickup' && <div className="w-2 h-2 bg-white rounded-full" />}
-                                                </div>
-                                            </div>
-                                        </button>
+                                    <input type="hidden" {...register('delivery_mode')} />
+                                    <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 -mt-3 mb-1">
+                                        Chaque vendeur livre lui-même ses articles, ou vous les récupérez chez lui.
+                                    </p>
+
+                                    {deliveryQuoteLoading && !cartDelivery && (
+                                        <div className="flex items-center justify-center gap-2 py-6 text-slate-400 text-xs font-bold">
+                                            <Loader2 size={16} className="animate-spin" /> Calcul de la livraison…
+                                        </div>
                                     )}
 
                                     {/* LIVRAISON PAR LE VENDEUR */}
-                                    {vendorDeliveryOptions.hasVendorDelivery && (
+                                    {cartDelivery?.canDeliver && (
                                         <button
                                             type="button"
-                                            onClick={() => setValue('delivery_mode', 'vendor_delivery')}
-                                            className={`w-full flex items-center justify-between p-5 rounded-3xl border-2 cursor-pointer transition-all text-left ${selectedDelivery === 'vendor_delivery'
-                                                ? 'border-purple-500 bg-purple-50/50 dark:bg-purple-500/5'
+                                            onClick={() => chooseDelivery('vendor_delivery')}
+                                            aria-pressed={selectedDelivery === 'vendor_delivery'}
+                                            className={`w-full flex items-center justify-between gap-3 p-5 rounded-3xl border-2 cursor-pointer transition-colors text-left ${selectedDelivery === 'vendor_delivery'
+                                                ? 'border-orange-500 bg-orange-50/50 dark:bg-orange-500/5'
                                                 : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
                                                 }`}
                                         >
-                                            <div className="flex items-center gap-4">
-                                                <div className="w-12 h-12 bg-purple-500/10 rounded-2xl flex items-center justify-center">
-                                                    <Truck size={22} className="text-purple-500" />
+                                            <div className="flex items-center gap-4 min-w-0">
+                                                <div className="w-12 h-12 bg-orange-500/10 rounded-2xl flex items-center justify-center shrink-0">
+                                                    <Truck size={22} className="text-orange-500" />
                                                 </div>
-                                                <div>
-                                                    <div className="flex items-center gap-2">
-                                                        <p className="font-black uppercase text-xs italic">Livraison vendeur</p>
-                                                        <span className="text-[8px] font-black bg-purple-100 dark:bg-purple-500/10 text-purple-600 px-2 py-0.5 rounded-full uppercase">Direct</span>
-                                                    </div>
-                                                    <p className="text-[10px] font-bold text-slate-500 uppercase mt-1">Organisée et livrée par le vendeur</p>
+                                                <div className="min-w-0">
+                                                    <p className="font-black uppercase text-xs italic">Livraison par le vendeur</p>
+                                                    <p className="text-[10px] font-bold text-slate-500 mt-1">Le vendeur vous appelle et vous livre lui-même</p>
                                                 </div>
                                             </div>
-                                            <div className="text-right flex items-center gap-3">
-                                                <p className="font-black italic text-sm text-purple-500">{vendorDeliveryOptions.vendorDeliveryFee.toLocaleString('fr-FR')} F</p>
-                                                <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${selectedDelivery === 'vendor_delivery' ? 'border-purple-500 bg-purple-500' : 'border-slate-300 dark:border-slate-600'}`}>
+                                            <div className="text-right flex items-center gap-3 shrink-0">
+                                                <p className="font-black italic text-sm text-orange-500">
+                                                    {cartDelivery.deliveryFee > 0
+                                                        ? `${cartDelivery.deliveryFee.toLocaleString('fr-FR')} F${cartDelivery.feeToAgree ? ' +' : ''}`
+                                                        : cartDelivery.feeToAgree ? 'À convenir' : 'Gratuite'}
+                                                </p>
+                                                <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${selectedDelivery === 'vendor_delivery' ? 'border-orange-500 bg-orange-500' : 'border-slate-300 dark:border-slate-600'}`}>
                                                     {selectedDelivery === 'vendor_delivery' && <div className="w-2 h-2 bg-white rounded-full" />}
                                                 </div>
                                             </div>
                                         </button>
                                     )}
 
-                                    {/* EXPRESS */}
-                                    <button
-                                        type="button"
-                                        onClick={() => setValue('delivery_mode', 'express')}
-                                        className={`w-full flex items-center justify-between p-5 rounded-3xl border-2 cursor-pointer transition-all text-left ${selectedDelivery === 'express'
-                                            ? 'border-orange-500 bg-orange-50/50 dark:bg-orange-500/5'
-                                            : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
-                                            }`}
-                                    >
-                                        <div className="flex items-center gap-4">
-                                            <div className="w-12 h-12 bg-orange-500/10 rounded-2xl flex items-center justify-center">
-                                                <Zap size={22} className="text-orange-500" />
-                                            </div>
-                                            <div>
-                                                <div className="flex items-center gap-2">
-                                                    <p className="font-black uppercase text-xs italic">Express</p>
-                                                    <span className="text-[8px] font-black bg-orange-100 dark:bg-orange-500/10 text-orange-600 px-2 py-0.5 rounded-full uppercase">Rapide</span>
-                                                </div>
-                                                <div className="flex items-center gap-1.5 mt-1">
-                                                    <Clock size={12} className="text-slate-400" />
-                                                    <p className="text-[10px] font-bold text-slate-500 uppercase">3H — 6H indicatif · Livreur dédié</p>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div className="text-right flex items-center gap-3">
-                                            <div>
-                                                <p className="font-black italic text-sm text-orange-500">{DELIVERY_FEES.express.toLocaleString('fr-FR')} F</p>
-                                            </div>
-                                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${selectedDelivery === 'express' ? 'border-orange-500 bg-orange-500' : 'border-slate-300 dark:border-slate-600'}`}>
-                                                {selectedDelivery === 'express' && <div className="w-2 h-2 bg-white rounded-full" />}
-                                            </div>
-                                        </div>
-                                    </button>
+                                    {/* Détail par vendeur */}
+                                    {cartDelivery && selectedDelivery === 'vendor_delivery' && (cartDelivery.lines.length > 1 || cartDelivery.feeToAgree) && (
+                                        <ul className="rounded-2xl bg-stone-50 dark:bg-stone-800/50 border border-stone-200/60 dark:border-stone-700/40 divide-y divide-stone-200/60 dark:divide-stone-700/40">
+                                            {cartDelivery.lines.map(line => (
+                                                <li key={line.seller_id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-[11px] font-bold">
+                                                    <span className="truncate text-slate-600 dark:text-slate-300">{line.shop_name || 'Vendeur'}</span>
+                                                    <span className={line.quote.kind === 'to_agree' ? 'text-amber-600 dark:text-amber-400 shrink-0' : 'text-slate-800 dark:text-slate-100 shrink-0'}>
+                                                        {quoteLabel(line.quote)}
+                                                    </span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
 
-                                    {/* STANDARD */}
-                                    <button
-                                        type="button"
-                                        onClick={() => setValue('delivery_mode', 'standard')}
-                                        className={`w-full flex items-center justify-between p-5 rounded-3xl border-2 cursor-pointer transition-all text-left ${selectedDelivery === 'standard'
-                                            ? 'border-green-500 bg-green-50/50 dark:bg-green-500/5'
-                                            : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
-                                            }`}
-                                    >
-                                        <div className="flex items-center gap-4">
-                                            <div className="w-12 h-12 bg-green-500/10 rounded-2xl flex items-center justify-center">
-                                                <Package size={22} className="text-green-500" />
-                                            </div>
-                                            <div>
-                                                <div className="flex items-center gap-2">
-                                                    <p className="font-black uppercase text-xs italic">Standard</p>
-                                                    <span className="text-[8px] font-black bg-green-100 dark:bg-green-500/10 text-green-600 px-2 py-0.5 rounded-full uppercase">Économique</span>
-                                                </div>
-                                                <div className="flex items-center gap-1.5 mt-1">
-                                                    <Clock size={12} className="text-slate-400" />
-                                                    <p className="text-[10px] font-bold text-slate-500 uppercase">6H — 48H indicatif · Livraison groupée</p>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div className="text-right flex items-center gap-3">
-                                            <div>
-                                                <p className="font-black italic text-sm text-green-500">{DELIVERY_FEES.standard.toLocaleString('fr-FR')} F</p>
-                                            </div>
-                                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${selectedDelivery === 'standard' ? 'border-green-500 bg-green-500' : 'border-slate-300 dark:border-slate-600'}`}>
-                                                {selectedDelivery === 'standard' && <div className="w-2 h-2 bg-white rounded-full" />}
-                                            </div>
-                                        </div>
-                                    </button>
-
-                                    {selectedDelivery === 'express' && (
-                                        <div className="bg-orange-50 dark:bg-orange-900/10 p-4 rounded-2xl border border-orange-200 dark:border-orange-800/30 mt-2">
-                                            <div className="flex flex-col gap-2.5">
-                                                <div className="flex items-center gap-2.5">
-                                                    <Truck size={13} className="text-orange-500 flex-shrink-0" />
-                                                    <span className="text-[10px] font-bold text-orange-700 dark:text-orange-400">Livreur dédié à votre commande</span>
-                                                </div>
-                                                <div className="flex items-center gap-2.5">
-                                                    <Phone size={13} className="text-orange-500 flex-shrink-0" />
-                                                    <span className="text-[10px] font-bold text-orange-700 dark:text-orange-400">Le livreur vous appelle avant d&apos;arriver</span>
-                                                </div>
-                                                <div className="flex items-center gap-2.5">
-                                                    <MapPin size={13} className="text-orange-500 flex-shrink-0" />
-                                                    <span className="text-[10px] font-bold text-orange-700 dark:text-orange-400">Suivi en temps réel par SMS</span>
-                                                </div>
-                                            </div>
+                                    {deliveryFeeToAgree && (
+                                        <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-700/50 space-y-3">
+                                            <p className="text-[11px] font-bold text-amber-900 dark:text-amber-100 leading-relaxed">
+                                                {gpsWouldHelp
+                                                    ? 'Partagez votre position pour connaître le prix exact. Sinon, le vendeur vous appellera pour fixer les frais de livraison.'
+                                                    : 'Le vendeur vous appellera pour fixer les frais de livraison avec vous.'}
+                                            </p>
+                                            {gpsWouldHelp && (
+                                                <button
+                                                    type="button"
+                                                    onClick={handleGetBuyerGps}
+                                                    disabled={gpsLoading}
+                                                    className="w-full flex items-center justify-center gap-2 py-3 min-h-[44px] rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black uppercase transition-colors disabled:opacity-60 cursor-pointer"
+                                                >
+                                                    {gpsLoading ? <><Loader2 size={14} className="animate-spin" /> Localisation…</> : <><Navigation size={14} /> Partager ma position</>}
+                                                </button>
+                                            )}
                                         </div>
                                     )}
 
-                                    {selectedDelivery === 'standard' && (
-                                        <div className="bg-green-50 dark:bg-green-900/10 p-4 rounded-2xl border border-green-200 dark:border-green-800/30 mt-2">
-                                            <div className="flex flex-col gap-2.5">
-                                                <div className="flex items-center gap-2.5">
-                                                    <Package size={13} className="text-green-500 flex-shrink-0" />
-                                                    <span className="text-[10px] font-bold text-green-700 dark:text-green-400">Livraison groupée éco-responsable</span>
+                                    {/* RETRAIT CHEZ LE VENDEUR */}
+                                    {(!deliveryQuoteLoading || cartDelivery) && (
+                                        <button
+                                            type="button"
+                                            onClick={() => chooseDelivery('pickup')}
+                                            aria-pressed={selectedDelivery === 'pickup'}
+                                            className={`w-full flex items-center justify-between gap-3 p-5 rounded-3xl border-2 cursor-pointer transition-colors text-left ${selectedDelivery === 'pickup'
+                                                ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-500/5'
+                                                : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+                                                }`}
+                                        >
+                                            <div className="flex items-center gap-4 min-w-0">
+                                                <div className="w-12 h-12 bg-blue-500/10 rounded-2xl flex items-center justify-center shrink-0">
+                                                    <MapPin size={22} className="text-blue-500" />
                                                 </div>
-                                                <div className="flex items-center gap-2.5">
-                                                    <Smartphone size={13} className="text-green-500 flex-shrink-0" />
-                                                    <span className="text-[10px] font-bold text-green-700 dark:text-green-400">Notification SMS à la livraison</span>
-                                                </div>
-                                                <div className="flex items-center gap-2.5">
-                                                    <Clock size={13} className="text-green-500 flex-shrink-0" />
-                                                    <span className="text-[10px] font-bold text-green-700 dark:text-green-400">Créneau de livraison communiqué par SMS</span>
+                                                <div className="min-w-0">
+                                                    <p className="font-black uppercase text-xs italic">Retrait chez le vendeur</p>
+                                                    {pickupAddresses.length > 0 ? (
+                                                        pickupAddresses.map((a, i) => (
+                                                            <p key={i} className="text-[10px] font-bold text-slate-500 mt-1">
+                                                                {pickupAddresses.length > 1 && a.shop ? `${a.shop} : ` : ''}{a.address}
+                                                            </p>
+                                                        ))
+                                                    ) : (
+                                                        <p className="text-[10px] font-bold text-slate-500 mt-1">Le vendeur vous indique où récupérer votre commande</p>
+                                                    )}
                                                 </div>
                                             </div>
-                                        </div>
+                                            <div className="text-right flex items-center gap-3 shrink-0">
+                                                <p className="font-black italic text-sm text-blue-500">Gratuit</p>
+                                                <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${selectedDelivery === 'pickup' ? 'border-blue-500 bg-blue-500' : 'border-slate-300 dark:border-slate-600'}`}>
+                                                    {selectedDelivery === 'pickup' && <div className="w-2 h-2 bg-white rounded-full" />}
+                                                </div>
+                                            </div>
+                                        </button>
+                                    )}
+
+                                    {cartDelivery && !cartDelivery.canDeliver && (
+                                        <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 leading-relaxed">
+                                            {cartDelivery.lines
+                                                .filter(l => l.quote.kind === 'pickup_only')
+                                                .map(l => l.shop_name || 'Un vendeur')
+                                                .join(', ')}
+                                            {' '}ne livre pas à votre adresse : la commande est à récupérer chez le vendeur.
+                                        </p>
+                                    )}
+
+                                    {deliveryQuoteError && !cartDelivery && !deliveryQuoteLoading && (
+                                        <p className="text-red-500 text-[10px] font-bold">
+                                            Le prix de livraison n’a pas pu être calculé. Vérifiez votre connexion ou choisissez le retrait.
+                                        </p>
                                     )}
                                 </>
                             )}
@@ -1667,8 +1494,7 @@ export default function CheckoutPage() {
                                 cart.length === 0 ||
                                 (sellerIds.length > 0 && (!sellerCitiesReady || vendorPaymentMethods.loading)) ||
                                 (isPatisserieOrder && !buyerGps) ||
-                                (!isPatisserieOrder && needsInterUrbanDelivery &&
-                                    (!interUrbanPreAlertAccepted || !interUrbanAccepted))
+                                (!isPatisserieOrder && (!selectedDelivery || (selectedDelivery === 'vendor_delivery' && deliveryQuoteLoading)))
                             }
                             className="w-full bg-gradient-to-r from-orange-500 to-amber-500 text-white py-7 rounded-[2.5rem] font-black uppercase italic text-xl flex items-center justify-center gap-4 hover:opacity-90 hover:scale-[1.01] active:scale-[0.99] transition-all duration-200 shadow-xl shadow-orange-500/30 hover:shadow-orange-500/50 disabled:opacity-50 disabled:cursor-not-allowed disabled:scale-100"
                         >
@@ -1747,12 +1573,10 @@ export default function CheckoutPage() {
                                 <span className="flex items-center gap-1.5 text-slate-400">
                                     {isPatisserieOrder ? (
                                         <><Navigation size={12} className="text-rose-500" /> <span className="text-rose-500">Livraison Pâtisserie</span></>
-                                    ) : selectedDelivery === 'inter_urban' ? (
-                                        <span className="text-amber-600 dark:text-amber-400">Livraison inter-ville</span>
-                                    ) : selectedDelivery === 'express' ? (
-                                        <><Zap size={12} className="text-orange-500" /> <span className="text-orange-500">Livraison Express</span></>
-                                    ) : selectedDelivery === 'standard' ? (
-                                        <><Package size={12} className="text-green-500" /> <span className="text-green-500">Livraison Standard</span></>
+                                    ) : selectedDelivery === 'pickup' ? (
+                                        <><MapPin size={12} className="text-blue-500" /> <span className="text-blue-500">Retrait chez le vendeur</span></>
+                                    ) : selectedDelivery === 'vendor_delivery' ? (
+                                        <><Truck size={12} className="text-orange-500" /> <span className="text-orange-500">Livraison vendeur</span></>
                                     ) : (
                                         <span>Livraison</span>
                                     )}
@@ -1761,18 +1585,22 @@ export default function CheckoutPage() {
                                     className={
                                         isPatisserieOrder
                                             ? buyerGps ? 'text-rose-500 italic' : 'text-slate-400 italic normal-case text-[9px] font-black'
-                                            : !selectedDelivery
+                                            : !selectedDelivery || (selectedDelivery === 'vendor_delivery' && deliveryQuoteLoading)
                                               ? 'text-slate-400 italic normal-case text-[9px] font-black'
-                                              : selectedDelivery === 'inter_urban'
-                                                ? 'text-amber-600 dark:text-amber-400 italic'
-                                                : selectedDelivery === 'express'
-                                                  ? 'text-orange-500 italic'
-                                                  : 'text-green-500 italic'
+                                              : selectedDelivery === 'pickup'
+                                                ? 'text-blue-500 italic'
+                                                : 'text-orange-500 italic'
                                     }
                                 >
                                     {isPatisserieOrder
                                         ? buyerGps ? `+${deliveryFee.toLocaleString('fr-FR')} FCFA` : 'Localisation requise'
-                                        : selectedDelivery ? `+${deliveryFee.toLocaleString('fr-FR')} FCFA` : 'À calculer'
+                                        : !selectedDelivery || (selectedDelivery === 'vendor_delivery' && deliveryQuoteLoading)
+                                            ? 'À calculer'
+                                            : selectedDelivery === 'pickup'
+                                                ? 'Gratuit'
+                                                : deliveryFee > 0
+                                                    ? `+${deliveryFee.toLocaleString('fr-FR')} FCFA${deliveryFeeToAgree ? ' + à convenir' : ''}`
+                                                    : deliveryFeeToAgree ? 'À convenir' : 'Gratuite'
                                     }
                                 </span>
                             </div>

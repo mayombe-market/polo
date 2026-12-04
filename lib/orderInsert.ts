@@ -9,6 +9,8 @@ export const OPTIONAL_ORDER_COLUMNS = [
     'utm_medium',
     'utm_campaign',
     'attribution_session_id',
+    'delivery_breakdown',
+    'delivery_fee_to_agree',
 ] as const
 
 type PgError = { code?: string; message?: string } | null

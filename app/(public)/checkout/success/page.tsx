@@ -5,18 +5,20 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useCart } from '@/hooks/userCart'
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
-import { CheckCircle, ShoppingBag, Package, Smartphone, Zap, Clock, Banknote } from 'lucide-react'
+import { CheckCircle, ShoppingBag, Smartphone, Banknote, Truck, MapPin, Package } from 'lucide-react'
+import { deliveryModeLabel } from '@/lib/vendorDelivery'
 
 function SuccessContent() {
     const { clearCart } = useCart()
     const searchParams = useSearchParams()
     const method = searchParams.get('method')
     const orderId = searchParams.get('orderId')
-    const delivery = searchParams.get('delivery') || 'standard'
+    const delivery = searchParams.get('delivery') || ''
     const totalParam = searchParams.get('total') // fallback legacy
     const [orderTotal, setOrderTotal] = useState<number | null>(totalParam ? Number(totalParam) : null)
     const [deliveryFee, setDeliveryFee] = useState<number | null>(null)
     const [deliveryCode, setDeliveryCode] = useState<string | null>(null)
+    const [feeToAgree, setFeeToAgree] = useState(false)
 
     const supabase = useMemo(() => getSupabaseBrowserClient(), [])
 
@@ -29,17 +31,18 @@ function SuccessContent() {
         if (!orderId) return
         supabase
             .from('orders')
-            .select('total_amount, delivery_fee, delivery_mode, delivery_code')
+            .select('total_amount, delivery_fee, delivery_mode, delivery_code, delivery_fee_to_agree')
             .eq('id', orderId)
             .single()
-            .then(({ data }: { data: { total_amount?: number; delivery_fee?: number | null; delivery_code?: string | null } | null }) => {
+            .then(({ data }: { data: { total_amount?: number; delivery_fee?: number | null; delivery_code?: string | null; delivery_fee_to_agree?: boolean | null } | null }) => {
                 if (data?.total_amount) setOrderTotal(data.total_amount)
                 if (data?.delivery_fee != null) setDeliveryFee(data.delivery_fee)
                 if (data?.delivery_code) setDeliveryCode(data.delivery_code)
+                setFeeToAgree(!!data?.delivery_fee_to_agree)
             })
     }, [orderId, supabase])
 
-    const isExpress = delivery === 'express'
+    const isPickup = delivery === 'pickup' || delivery === 'reserve_pickup'
 
     return (
         <div className="min-h-screen bg-white dark:bg-slate-950 flex items-center justify-center p-6">
@@ -58,25 +61,21 @@ function SuccessContent() {
                 </div>
 
                 {/* MODE DE LIVRAISON */}
-                <div className={`p-5 rounded-3xl border text-left ${isExpress
-                    ? 'bg-orange-50 dark:bg-orange-900/10 border-orange-200 dark:border-orange-800/30'
-                    : 'bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-800/30'
-                }`}>
+                <div className="p-5 rounded-3xl border text-left bg-orange-50 dark:bg-orange-900/10 border-orange-200 dark:border-orange-800/30">
                     <div className="flex items-center gap-3 mb-2">
-                        {isExpress ? <Zap size={18} className="text-orange-500" /> : <Package size={18} className="text-green-500" />}
-                        <p className={`font-black uppercase text-xs italic ${isExpress ? 'text-orange-600' : 'text-green-600'}`}>
-                            Livraison {isExpress ? 'Express' : 'Standard'}
-                        </p>
+                        {isPickup ? <MapPin size={18} className="text-orange-500" /> : <Truck size={18} className="text-orange-500" />}
+                        <p className="font-black uppercase text-xs italic text-orange-600">{deliveryModeLabel(delivery)}</p>
                     </div>
-                    <div className="flex items-center gap-2 ml-8">
-                        <Clock size={14} className="text-slate-400" />
-                        <p className="text-sm text-slate-600 dark:text-slate-400 font-bold">
-                            {isExpress ? 'Estimation : 3 à 6 heures' : 'Estimation : 6 à 48 heures'}
-                        </p>
-                    </div>
-                    {deliveryFee != null && (
+                    <p className="text-sm text-slate-600 dark:text-slate-400 font-bold ml-8">
+                        {isPickup
+                            ? 'Le vendeur vous appelle pour convenir du moment du retrait.'
+                            : 'Le vendeur vous appelle pour organiser la livraison.'}
+                    </p>
+                    {!isPickup && (deliveryFee != null || feeToAgree) && (
                         <p className="text-[10px] font-bold text-slate-400 uppercase ml-8 mt-1">
-                            Frais de livraison : {deliveryFee.toLocaleString('fr-FR')} FCFA
+                            Frais de livraison : {feeToAgree
+                                ? (deliveryFee ? `${deliveryFee.toLocaleString('fr-FR')} FCFA + à convenir avec le vendeur` : 'à convenir avec le vendeur')
+                                : deliveryFee ? `${deliveryFee.toLocaleString('fr-FR')} FCFA` : 'gratuits'}
                         </p>
                     )}
                 </div>

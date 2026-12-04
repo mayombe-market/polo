@@ -23,7 +23,8 @@ import {
 } from '@/lib/deliveryLocation'
 import { DELIVERY_CITY_LIST, DELIVERY_LOCATIONS } from '@/lib/deliveryZones'
 import { useCart } from '@/hooks/userCart'
-import { MapPin, Phone, Truck, CreditCard, ShieldCheck, Loader2, ArrowRight, Zap, Package, Clock, Navigation, CheckCircle2, Smartphone, Banknote } from 'lucide-react'
+import Link from 'next/link'
+import { MapPin, Phone, Truck, CreditCard, ShieldCheck, Loader2, ArrowRight, Zap, Package, Clock, Navigation, CheckCircle2, Smartphone, Banknote, Trash2, Minus, Plus } from 'lucide-react'
 import { getVendorPaymentNumbers } from '@/app/actions/vendorPayment'
 import { sendOrderConfirmationEmail } from '@/app/actions/emails'
 import { createOrder as createOrderAction } from '@/app/actions/orders'
@@ -93,7 +94,9 @@ export default function CheckoutPage() {
     const [vendorSenderPhones, setVendorSenderPhones] = useState<Record<string, string>>({})
     const [confirmChecked, setConfirmChecked] = useState(false)
     const [showAuthModal, setShowAuthModal] = useState(false)
-    const { cart, total, clearCart } = useCart()
+    const { cart, total, clearCart, removeFromCart, updateQuantity } = useCart()
+    // Panier modifiable tant que le client n'est pas en train de payer / valider
+    const cartEditable = !loading && !manualPayStep
     const router = useRouter()
     const { getOrCreate: getIdempotencyKey, clear: clearIdempotencyKey } = useIdempotencyKey()
 
@@ -1692,10 +1695,46 @@ export default function CheckoutPage() {
                                         <p className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">
                                             {item.price.toLocaleString('fr-FR')} F x {item.quantity}
                                         </p>
+                                        {cartEditable && (
+                                            <div className="mt-1.5 flex items-center gap-1.5">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                                                    aria-label={`Diminuer la quantité de ${item.name}`}
+                                                    className="w-7 h-7 rounded-lg border border-stone-200 dark:border-stone-700 flex items-center justify-center text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
+                                                >
+                                                    <Minus size={12} />
+                                                </button>
+                                                <span className="min-w-[1.25rem] text-center text-[11px] font-black text-stone-900 dark:text-stone-100">{item.quantity}</span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => updateQuantity(item.id, Math.min(99, item.quantity + 1))}
+                                                    aria-label={`Augmenter la quantité de ${item.name}`}
+                                                    className="w-7 h-7 rounded-lg border border-stone-200 dark:border-stone-700 flex items-center justify-center text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
+                                                >
+                                                    <Plus size={12} />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => removeFromCart(item.id)}
+                                                    className="ml-1 flex items-center gap-1 px-2 h-7 rounded-lg text-[10px] font-bold text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 cursor-pointer"
+                                                >
+                                                    <Trash2 size={12} /> Retirer
+                                                </button>
+                                            </div>
+                                        )}
                                     </div>
                                     <p className="font-black italic text-xs text-stone-900 dark:text-stone-100">{(item.price * item.quantity).toLocaleString('fr-FR')} F</p>
                                 </div>
                             ))}
+                            {cart.length === 0 && (
+                                <div className="text-center py-6">
+                                    <p className="text-sm font-bold text-slate-400 mb-3">Votre panier est vide</p>
+                                    <Link href="/marketplace" className="text-xs font-black uppercase text-orange-500 hover:underline">
+                                        Continuer mes achats
+                                    </Link>
+                                </div>
+                            )}
                         </div>
 
 

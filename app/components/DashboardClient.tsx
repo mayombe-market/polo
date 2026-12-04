@@ -58,6 +58,7 @@ import VendorPushPrompt from '@/app/components/VendorPushPrompt'
 import { startAdminAlarm, stopAdminAlarm } from '@/lib/notificationSound'
 import { FEATURES } from '@/lib/featureFlags'
 import VendorPaymentSettings from '@/app/components/VendorPaymentSettings'
+import VendorDeliverySettings from '@/app/components/VendorDeliverySettings'
 import VendorPaymentConfirmations from '@/app/components/VendorPaymentConfirmations'
 import { uploadImage, uploadImages } from '@/lib/uploadImage'
 import ProductPhotosEditor, { newPhotoKey, type EditablePhoto } from '@/app/components/ProductPhotosEditor'
@@ -1282,6 +1283,10 @@ export default function DashboardClient({ products: initialProducts, profile, us
                             shopSlug={profile?.shop_slug}
                             shopName={profile?.shop_name || profile?.full_name}
                         />
+                        {/* Livraison gérée par le vendeur */}
+                        <div className="mt-8 bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-100 dark:border-slate-800">
+                            <VendorDeliverySettings />
+                        </div>
                         {/* Moyens de paiement */}
                         <div className="mt-8">
                             <div className="flex items-center gap-2 mb-4">
@@ -3282,7 +3287,8 @@ function SettingsPage({ profile, user, supabase, currentPlan }: { profile: any; 
                 </div>
             )}
 
-            {/* Position GPS */}
+            {/* Position GPS (pâtisserie) — pour les autres vendeurs : encadré « Ma livraison » */}
+            {isPatisserie && (
             <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 p-6 space-y-4">
                 <div>
                     <h3 className="font-black uppercase text-sm dark:text-white">Position GPS de votre boutique</h3>
@@ -3343,6 +3349,7 @@ function SettingsPage({ profile, user, supabase, currentPlan }: { profile: any; 
                     </p>
                 )}
             </div>
+            )}
 
             {/* Policies */}
             <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 p-6 space-y-5">
@@ -3404,6 +3411,9 @@ function SettingsPage({ profile, user, supabase, currentPlan }: { profile: any; 
             {/* Paiements Mobile Money (vendeurs uniquement) */}
             {profile?.role === 'vendor' && (
                 <>
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-100 dark:border-slate-800">
+                        <VendorDeliverySettings />
+                    </div>
                     <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-100 dark:border-slate-800">
                         <VendorPaymentSettings profile={profile} />
                     </div>

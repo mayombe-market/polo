@@ -12,7 +12,6 @@ export default function VendorPaymentSettings({ profile }: Props) {
     const [mtn, setMtn] = useState('')
     const [airtel, setAirtel] = useState('')
     const [holder, setHolder] = useState('')
-    const [vendorDeliveryFee, setVendorDeliveryFee] = useState('')
     const [pickupAddress, setPickupAddress] = useState('')
     const [acceptCod, setAcceptCod] = useState(true)
     const [acceptPickupPayment, setAcceptPickupPayment] = useState(true)
@@ -32,7 +31,6 @@ export default function VendorPaymentSettings({ profile }: Props) {
             setMtn(res.mtn_display || '')
             setAirtel(res.airtel_display || '')
             setHolder(res.payment_holder_name || '')
-            setVendorDeliveryFee(res.vendor_delivery_fee != null ? String(res.vendor_delivery_fee) : '')
             setPickupAddress(res.vendor_pickup_address || '')
             setAcceptCod(res.accept_cod ?? true)
             setAcceptPickupPayment(res.accept_pickup_payment ?? true)
@@ -42,8 +40,6 @@ export default function VendorPaymentSettings({ profile }: Props) {
 
     const hasPaymentMethod = !!(mtn.replace(/\D/g, '').length >= 9 || airtel.replace(/\D/g, '').length >= 9)
     const needsHolder = hasPaymentMethod && !holder.trim()
-    const hasPickupMode = !!pickupAddress.trim()
-    const hasVendorDelivery = !!(vendorDeliveryFee.trim() && parseInt(vendorDeliveryFee.trim(), 10) > 0)
 
     const handleSave = async () => {
         setLoading(true)
@@ -64,13 +60,6 @@ export default function VendorPaymentSettings({ profile }: Props) {
             return
         }
 
-        const fee = vendorDeliveryFee.trim() ? parseInt(vendorDeliveryFee.trim(), 10) : null
-        if (vendorDeliveryFee.trim() && (isNaN(fee!) || fee! < 0 || fee! > 50000)) {
-            setError('Frais de livraison invalides (0 – 50 000 FCFA)')
-            setLoading(false)
-            return
-        }
-
         const reservHours = codReservationHours.trim() ? parseInt(codReservationHours.trim(), 10) : 24
         if (isNaN(reservHours) || reservHours < 1 || reservHours > 168) {
             setError('Durée de réservation invalide (1 – 168 heures)')
@@ -82,7 +71,6 @@ export default function VendorPaymentSettings({ profile }: Props) {
             mtn_momo_number: mtn.trim() || null,
             airtel_money_number: airtel.trim() || null,
             payment_holder_name: holder.trim() || null,
-            vendor_delivery_fee: fee,
             vendor_pickup_address: pickupAddress.trim() || null,
             accept_cod: acceptCod,
             accept_pickup_payment: acceptPickupPayment,
@@ -199,26 +187,8 @@ export default function VendorPaymentSettings({ profile }: Props) {
             {/* ── Section livraison ── */}
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
                 <h4 className="text-[10px] font-black uppercase text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-1.5">
-                    <Package size={11} /> Options de livraison
+                    <Package size={11} /> Retrait en boutique
                 </h4>
-
-                {/* Frais de livraison vendeur */}
-                <div className="mb-4">
-                    <label className="flex items-center gap-1.5 text-[10px] font-black uppercase text-slate-500 dark:text-slate-400 mb-2">
-                        Frais de livraison que vous proposez (FCFA)
-                    </label>
-                    <input
-                        type="number"
-                        min={0}
-                        max={50000}
-                        step={100}
-                        value={vendorDeliveryFee}
-                        onChange={e => setVendorDeliveryFee(e.target.value)}
-                        placeholder="Ex: 1500 — laisser vide si vous ne livrez pas"
-                        className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-medium text-slate-800 dark:text-white placeholder-slate-300 dark:placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40"
-                    />
-                    <p className="text-[10px] text-slate-400 mt-1">Ces frais seront affichés au client avant paiement. Laissez vide pour ne pas proposer la livraison.</p>
-                </div>
 
                 {/* Adresse de retrait */}
                 <div>
@@ -321,13 +291,12 @@ export default function VendorPaymentSettings({ profile }: Props) {
             </button>
 
             {/* Statut */}
-            {(mtn || airtel || vendorDeliveryFee || pickupAddress) && (
+            {(mtn || airtel || pickupAddress) && (
                 <div className="p-3 rounded-xl bg-green-50 dark:bg-green-500/5 border border-green-200 dark:border-green-500/20">
                     <p className="text-[10px] font-black uppercase text-green-600 dark:text-green-400 mb-1.5">Actif pour vos clients :</p>
                     <div className="space-y-1">
                         {mtn && <p className="text-xs text-slate-600 dark:text-slate-300"><span className="font-bold text-yellow-600">MTN</span> · {mtn}{holder && ` · ${holder}`}</p>}
                         {airtel && <p className="text-xs text-slate-600 dark:text-slate-300"><span className="font-bold text-red-500">Airtel</span> · {airtel}{holder && ` · ${holder}`}</p>}
-                        {vendorDeliveryFee && <p className="text-xs text-slate-600 dark:text-slate-300"><span className="font-bold text-blue-500">Livraison</span> · {parseInt(vendorDeliveryFee).toLocaleString('fr-FR')} FCFA</p>}
                         {pickupAddress && <p className="text-xs text-slate-600 dark:text-slate-300"><span className="font-bold text-green-600">Retrait</span> · {pickupAddress}</p>}
                     </div>
                 </div>

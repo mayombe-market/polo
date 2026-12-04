@@ -47,7 +47,7 @@ const sections: Section[] = [
     color: "#A855F7",
     intro: "Nous ne vendons jamais vos informations personnelles à des tiers. Nous pouvons partager vos données avec :",
     items: [
-      "Nos partenaires logistiques pour la livraison des commandes",
+      "Le vendeur concerné, pour la livraison de votre commande",
       "Nos prestataires techniques pour le fonctionnement du site et l'analyse des données",
       "Les autorités lorsque la loi l'exige",
     ],

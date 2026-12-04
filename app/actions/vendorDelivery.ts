@@ -8,6 +8,7 @@ import {
     legacyVendorDeliveryFee,
     type VendorDeliveryOption,
 } from '@/lib/vendorDelivery'
+import { computeCartDelivery, type CartDeliveryQuote } from '@/lib/vendorDeliveryServer'
 
 function svc() {
     return createClient(
@@ -169,4 +170,22 @@ export async function saveVendorShopLocation(input: {
     const { error } = await svc().from('profiles').update({ latitude, longitude }).eq('id', auth.userId)
     if (error) return { error: "La position n'a pas pu être enregistrée. Réessayez." }
     return { success: true }
+}
+
+/**
+ * Devis de livraison du panier (affichage au checkout).
+ * Même calcul que celui refait à la création de la commande.
+ */
+export async function quoteCartDelivery(input: {
+    sellerIds: string[]
+    city: string | null
+    latitude?: number | null
+    longitude?: number | null
+}): Promise<CartDeliveryQuote | { error: string }> {
+    const ids = Array.isArray(input.sellerIds) ? input.sellerIds.filter(id => typeof id === 'string').slice(0, 30) : []
+    return computeCartDelivery(svc(), ids, {
+        city: typeof input.city === 'string' ? input.city : null,
+        latitude: typeof input.latitude === 'number' ? input.latitude : null,
+        longitude: typeof input.longitude === 'number' ? input.longitude : null,
+    })
 }

@@ -121,3 +121,47 @@ export function legacyVendorDeliveryFee(
     if (option === 'per_km') return baseFee ?? 0
     return null
 }
+
+/** Libellé d'un mode de livraison (y compris les anciens modes des commandes passées). */
+export function deliveryModeLabel(mode: string | null | undefined, toAgree = false): string {
+    switch (mode) {
+        case 'vendor_delivery': return toAgree ? 'Livraison par le vendeur (frais à convenir)' : 'Livraison par le vendeur'
+        case 'pickup': return 'Retrait chez le vendeur'
+        case 'reserve_pickup': return 'Réservation, retrait chez le vendeur'
+        // Anciens modes (commandes passées avant la livraison par le vendeur)
+        case 'express': return 'Livraison express'
+        case 'standard': return 'Livraison standard'
+        case 'inter_urban': return 'Livraison inter-ville'
+        default: return 'Livraison'
+    }
+}
+
+interface BreakdownLine { seller_id?: string; fee?: number | null; km?: number | null; to_agree?: boolean; intercity?: boolean }
+
+/**
+ * Résumé court de la livraison d'une commande, pour un vendeur donné (ou toute la commande).
+ * Ex. : « Livraison par le vendeur · 1 500 F · 4,2 km », « Livraison par le vendeur · frais à convenir ».
+ */
+export function orderDeliverySummary(
+    order: { delivery_mode?: string | null; delivery_fee?: number | null; delivery_fee_to_agree?: boolean | null; delivery_breakdown?: unknown },
+    sellerId?: string,
+): string {
+    const mode = order.delivery_mode
+    const label = deliveryModeLabel(mode)
+    if (mode !== 'vendor_delivery') {
+        return order.delivery_fee && order.delivery_fee > 0 ? `${label} · ${order.delivery_fee.toLocaleString('fr-FR')} F` : label
+    }
+    const lines = Array.isArray(order.delivery_breakdown) ? (order.delivery_breakdown as BreakdownLine[]) : []
+    const line = sellerId ? lines.find(l => l?.seller_id === sellerId) : undefined
+    if (line) {
+        if (line.to_agree) return `${label} · frais à convenir`
+        const fee = line.fee ?? 0
+        const parts = [label, fee > 0 ? `${fee.toLocaleString('fr-FR')} F` : 'gratuite']
+        if (line.km != null) parts.push(`${line.km.toLocaleString('fr-FR')} km`)
+        if (line.intercity) parts.push('autre ville')
+        return parts.join(' · ')
+    }
+    const fee = order.delivery_fee ?? 0
+    if (order.delivery_fee_to_agree) return fee > 0 ? `${label} · ${fee.toLocaleString('fr-FR')} F + à convenir` : `${label} · frais à convenir`
+    return `${label} · ${fee > 0 ? `${fee.toLocaleString('fr-FR')} F` : 'gratuite'}`
+}

@@ -3,8 +3,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { FEATURES } from '@/lib/featureFlags'
 import { digitsOnly } from '@/lib/phonePaymentValidation'
-import { DELIVERY_FEE_INTER_URBAN } from '@/lib/checkoutSchema'
-import { orderRequiresInterUrbanDelivery } from '@/lib/deliveryLocation'
+import { validateOrderDelivery } from '@/lib/vendorDeliveryServer'
 import { randomUUID } from 'crypto'
 import { insertOrderRow } from '@/lib/orderInsert'
 import { after } from 'next/server'
@@ -25,8 +24,11 @@ export type GuestOrderInput = {
     district: string
     landmark?: string
     payment_method: 'mobile_money' | 'airtel_money' | 'cash'
-    delivery_mode: 'standard' | 'express' | 'inter_urban' | 'pickup' | 'vendor_delivery'
+    delivery_mode: 'pickup' | 'vendor_delivery'
     delivery_fee: number
+    /** Position partagée par le client (calcul de distance + carte du vendeur) */
+    latitude?: number | null
+    longitude?: number | null
     transaction_id?: string
     items: Array<{
         id: string
@@ -54,7 +56,10 @@ export type GuestOrderResult =
     | { order: { id: string; guest_token: string; status: string; total_amount: number } }
     | { error: string; code?: string }
 
-const VALID_DELIVERY_FEES: Record<string, number> = { standard: 1000, express: 2000 }
+function isCoordPair(lat: unknown, lng: unknown): lat is number {
+    return typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng)
+        && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+}
 
 export async function createGuestOrder(input: GuestOrderInput): Promise<GuestOrderResult> {
     if (!FEATURES.guestCheckout) {
@@ -167,36 +172,17 @@ export async function createGuestOrder(input: GuestOrderInput): Promise<GuestOrd
         }
     }
 
-    // ── Calcul livraison côté serveur ────────────────────────────────────
-    const { data: sellerProfiles } = await supabase
-        .from('profiles')
-        .select('id, subscription_plan, city, vendor_delivery_fee')
-        .in('id', sellerIds)
-
-    const sellerCityList = sellerIds.map(sid => sellerProfiles?.find(p => p.id === sid)?.city ?? null)
-    const interUrban = orderRequiresInterUrbanDelivery(input.city, sellerCityList)
-
-    const modeInput = (input.delivery_mode || 'standard').trim()
-    let deliveryMode: string
-    let deliveryFee: number
-
-    if (modeInput === 'pickup') {
-        deliveryMode = 'pickup'; deliveryFee = 0
-        if (input.delivery_fee !== 0) return { error: 'Retrait en boutique : frais = 0.' }
-    } else if (modeInput === 'vendor_delivery') {
-        const totalVendorFee = (sellerProfiles || []).reduce((s, p) => s + (p.vendor_delivery_fee || 0), 0)
-        deliveryMode = 'vendor_delivery'; deliveryFee = totalVendorFee
-        if (input.delivery_fee !== totalVendorFee) return { error: 'Frais de livraison vendeur invalides.' }
-    } else if (interUrban) {
-        deliveryMode = 'inter_urban'; deliveryFee = DELIVERY_FEE_INTER_URBAN
-        if (modeInput !== 'inter_urban' || input.delivery_fee !== DELIVERY_FEE_INTER_URBAN) {
-            return { error: 'Frais inter-ville invalides (forfait 3 500 F).' }
-        }
-    } else {
-        deliveryMode = modeInput === 'express' ? 'express' : 'standard'
-        deliveryFee = VALID_DELIVERY_FEES[deliveryMode]
-        if (input.delivery_fee !== deliveryFee) return { error: 'Frais de livraison invalides.' }
-    }
+    // ── Livraison : recalculée côté serveur à partir des réglages de chaque vendeur ──
+    const delivery = await validateOrderDelivery(supabase, sellerIds, {
+        mode: input.delivery_mode,
+        fee: Number(input.delivery_fee ?? 0),
+        city: input.city,
+        latitude: input.latitude,
+        longitude: input.longitude,
+    })
+    if ('error' in delivery) return { error: delivery.error }
+    const deliveryMode = delivery.mode
+    const deliveryFee = delivery.fee
 
     const serverTotal = itemsTotal + deliveryFee
 
@@ -258,6 +244,13 @@ export async function createGuestOrder(input: GuestOrderInput): Promise<GuestOrd
         vendor_payments: Object.keys(vendorPaymentsMap).length > 0 ? vendorPaymentsMap : {},
         delivery_mode: deliveryMode,
         delivery_fee: deliveryFee,
+        delivery_breakdown: delivery.breakdown,
+        delivery_fee_to_agree: delivery.toAgree,
+        ...(isCoordPair(input.latitude, input.longitude) ? {
+            delivery_location_type: 'gps',
+            delivery_latitude: input.latitude,
+            delivery_longitude: input.longitude,
+        } : {}),
         idempotency_key: input.idempotency_key ?? null,
         utm_source: input.utm_source ?? null,
         utm_medium: input.utm_medium ?? null,

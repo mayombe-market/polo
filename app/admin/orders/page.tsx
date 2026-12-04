@@ -1,5 +1,6 @@
 'use client'
 
+import { deliveryModeLabel, orderDeliverySummary } from '@/lib/vendorDelivery'
 import { useEffect, useState, useCallback, useRef, useMemo, type ReactNode } from 'react'
 import CloudinaryImage from '@/app/components/CloudinaryImage'
 import { safeGetUser, withTimeout } from '@/lib/supabase-utils'
@@ -280,7 +281,7 @@ export default function AdminOrders() {
             })
         } else {
             const productNames = order.items?.map((i: any) => i.name).join(', ') || 'Produit'
-            const deliveryLabel = order.delivery_mode === 'express' ? '⚡ EXPRESS 3-6H' : '📦 Standard'
+            const deliveryLabel = deliveryModeLabel(order.delivery_mode, !!order.delivery_fee_to_agree)
             const desc = `${order.customer_name} · ${productNames} · ${deliveryLabel} · ${order.total_amount?.toLocaleString('fr-FR')} FCFA · ${when}`
             playNewOrderSound()
             toast.success('Nouvelle commande !', { description: desc, duration: 10000 })
@@ -576,7 +577,7 @@ export default function AdminOrders() {
             { header: 'Quartier', accessor: (o: any) => o.district || '' },
             { header: 'Montant (FCFA)', accessor: (o: any) => o.total_amount || 0 },
             { header: 'Frais livraison', accessor: (o: any) => o.delivery_fee || 0 },
-            { header: 'Mode livraison', accessor: (o: any) => o.delivery_mode === 'express' ? 'Express' : 'Standard' },
+            { header: 'Mode livraison', accessor: (o: any) => deliveryModeLabel(o.delivery_mode, !!o.delivery_fee_to_agree) },
             { header: 'Statut', accessor: (o: any) => getStatusDetails(o.status).label },
             { header: 'Paiement', accessor: (o: any) => getPaymentBadge(o.payment_method).label },
             { header: 'Tracking', accessor: (o: any) => o.tracking_number || '' },
@@ -811,15 +812,11 @@ export default function AdminOrders() {
                                                             <Truck size={10} /> {order.tracking_number}
                                                         </span>
                                                     )}
-                                                    {!isSubscription && (order.delivery_mode === 'express' ? (
-                                                        <span className="px-3 py-1 text-[9px] font-black uppercase italic rounded-full bg-orange-100 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400 animate-pulse tracking-widest">
-                                                            ⚡ EXPRESS 3-6H · {(order.delivery_fee || 2000).toLocaleString('fr-FR')} F
+                                                    {!isSubscription && order.delivery_mode && (
+                                                        <span className="px-3 py-1 text-[9px] font-black uppercase italic rounded-full bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 tracking-wide">
+                                                            {orderDeliverySummary(order)}
                                                         </span>
-                                                    ) : order.delivery_mode ? (
-                                                        <span className="px-3 py-1 text-[9px] font-black uppercase italic rounded-full bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400 tracking-widest">
-                                                            📦 Standard 6-48H · {(order.delivery_fee || 1000).toLocaleString('fr-FR')} F
-                                                        </span>
-                                                    ) : null)}
+                                                    )}
                                                     {order.payout_status === 'paid' && (
                                                         <span className="px-3 py-1 text-[8px] font-black uppercase italic rounded-full bg-green-100 text-green-700">
                                                             Fonds libérés
@@ -935,7 +932,7 @@ export default function AdminOrders() {
                                                                 </div>
                                                                 {order.delivery_fee > 0 && (
                                                                     <div className="flex justify-between text-[10px] font-bold">
-                                                                        <span className="text-slate-500">↳ dont livraison {order.delivery_mode === 'express' ? '⚡' : '📦'}</span>
+                                                                        <span className="text-slate-500">↳ dont livraison</span>
                                                                         <span className="font-black text-slate-400">{(order.delivery_fee || 0).toLocaleString('fr-FR')} F</span>
                                                                     </div>
                                                                 )}

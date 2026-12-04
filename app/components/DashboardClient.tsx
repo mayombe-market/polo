@@ -14,6 +14,7 @@
  *   resynchronise les props RSC ; `useEffect` ré-applique `initialProducts` quand le parent les renvoie.
  */
 
+import { orderDeliverySummary } from '@/lib/vendorDelivery'
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -578,7 +579,7 @@ export default function DashboardClient({ products: initialProducts, profile, us
         if (vendorItems.length === 0) return
 
         const productNames = vendorItems.map((i: any) => i.name).join(', ')
-        const deliveryLabel = updated.delivery_mode === 'express' ? '⚡ EXPRESS 3-6H' : '📦 Standard'
+        const deliveryLabel = orderDeliverySummary(updated, user.id)
 
         if (updated.status === 'confirmed') {
             const desc = `${productNames} · ${deliveryLabel} · ${updated.total_amount?.toLocaleString('fr-FR')} FCFA`
@@ -2315,13 +2316,9 @@ function OrdersPage({
                                         <span className={`px-4 py-1.5 text-[9px] font-black uppercase rounded-full ${statusInfo.style}`}>
                                             {statusInfo.label}
                                         </span>
-                                        {order.delivery_mode === 'express' ? (
-                                            <span className="px-3 py-1 text-[9px] font-black uppercase rounded-full bg-orange-100 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400 animate-pulse">
-                                                ⚡ EXPRESS 3-6H
-                                            </span>
-                                        ) : (
-                                            <span className="px-3 py-1 text-[9px] font-black uppercase rounded-full bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400">
-                                                📦 Standard 6-48H
+                                        {order.delivery_mode && (
+                                            <span className="px-3 py-1 text-[9px] font-black uppercase rounded-full bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 text-right">
+                                                {orderDeliverySummary(order, currentVendorId)}
                                             </span>
                                         )}
                                         {order.tracking_number && (

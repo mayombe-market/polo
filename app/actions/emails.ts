@@ -1,5 +1,6 @@
 'use server'
 
+import { deliveryModeLabel as deliveryModeText } from '@/lib/vendorDelivery'
 import { resend, FROM_EMAIL } from '@/lib/resend'
 import { escapeHtml } from '@/lib/escapeHtml'
 import {
@@ -77,13 +78,7 @@ export async function sendOrderConfirmationEmail(data: OrderEmailData) {
         data.paymentMethod === 'cash'        ? 'Paiement à la livraison' :
         data.paymentMethod === 'airtel_money' ? 'Airtel Money' :
         'Mobile Money (MTN MoMo)'
-    const deliveryModeLabel = data.deliveryMode === 'express'
-        ? 'Express · 3-6H'
-        : data.deliveryMode === 'inter_urban'
-            ? 'Inter-ville'
-            : data.deliveryMode === 'standard'
-                ? 'Standard · 6-48H'
-                : ''
+    const deliveryModeLabel = data.deliveryMode ? deliveryModeText(data.deliveryMode) : ''
     const deliveryFee = data.deliveryFee ?? 0
     const subtotal = data.items.reduce((s, i) => s + i.price * i.quantity, 0)
 
@@ -269,9 +264,9 @@ export async function sendOrderStatusEmail(
                         ` : ''}
 
                         ${deliveryMode ? `
-                        <div style="background: ${deliveryMode === 'express' ? '#fff7ed' : '#f0fdf4'}; border: 1px solid ${deliveryMode === 'express' ? '#fed7aa' : '#bbf7d0'}; padding: 12px 16px; border-radius: 8px; margin: 12px 0;">
-                            <span style="font-weight: bold; font-size: 14px; color: ${deliveryMode === 'express' ? '#ea580c' : '#16a34a'};">
-                                ${deliveryMode === 'express' ? '⚡ Livraison Express (3-6H)' : '📦 Livraison Standard (6-48H)'}
+                        <div style="background: #fff7ed; border: 1px solid #fed7aa; padding: 12px 16px; border-radius: 8px; margin: 12px 0;">
+                            <span style="font-weight: bold; font-size: 14px; color: #ea580c;">
+                                ${escapeHtml(deliveryModeText(deliveryMode))}
                             </span>
                         </div>
                         ` : ''}

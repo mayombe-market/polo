@@ -6,6 +6,14 @@ import { createClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import { trackBehaviorEvent } from './behaviorAnalytics'
 import { createNotification } from '@/app/actions/notifications'
+import {
+    AUTO_REMINDER_DAYS,
+    getReminderHistory,
+    getWaitingVendors,
+    sendVerificationReminder,
+    type ReminderRow,
+} from '@/lib/verificationReminders'
+import { getBrevoDeliveryState, isBrevoConfigured, type BrevoDeliveryState } from '@/lib/brevo'
 import { VendorVerificationSubmitSchema } from '@/lib/vendorVerificationSchema'
 import {
     sendVendorApprovedEmail,
@@ -34,6 +42,13 @@ async function getSupabase() {
 const VERIFICATION_BUCKET = 'vendor-verifications'
 
 /** Chemin du fichier dans le bucket, à partir de l'URL signée enregistrée (qui expire au bout de 90 jours). */
+function getServiceClient() {
+    return createClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.SUPABASE_SERVICE_ROLE_KEY!
+    )
+}
+
 function storagePathFromUrl(url: unknown): string | null {
     if (typeof url !== 'string' || !url) return null
     const marker = `/${VERIFICATION_BUCKET}/`
@@ -414,10 +429,28 @@ export async function adminRejectVerification(verificationId: string, reason: st
 }
 
 /** Admin : vendeurs non vérifiés qui n'ont aucune demande en attente (pièces jamais reçues) */
-export async function adminGetVendorsWithoutRequest() {
+export interface WaitingVendorReminderInfo {
+    count: number
+    last: {
+        sent_at: string
+        trigger: 'auto' | 'manual'
+        status: 'sent' | 'failed'
+        error: string | null
+        delivery: BrevoDeliveryState
+    } | null
+    nextAutoAt: string | null
+}
+
+export async function adminGetVendorsWithoutRequest(): Promise<{
+    vendors: any[]
+    reminders: Record<string, WaitingVendorReminderInfo>
+    remindersReady: boolean
+    brevoReady: boolean
+}> {
+    const empty = { vendors: [], reminders: {}, remindersReady: false, brevoReady: false }
     const supabase = await getSupabase()
     const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return { vendors: [] }
+    if (!user) return empty
 
     const { data: profile } = await supabase
         .from('profiles')
@@ -425,17 +458,85 @@ export async function adminGetVendorsWithoutRequest() {
         .eq('id', user.id)
         .single()
 
-    if (profile?.role !== 'admin') return { vendors: [] }
+    if (profile?.role !== 'admin') return empty
 
-    const [{ data: vendors }, { data: pending }] = await Promise.all([
-        supabase
-            .from('profiles')
-            .select('id, first_name, last_name, shop_name, store_name, email, phone, city, verification_status, created_at')
-            .eq('role', 'vendor')
-            .or('verification_status.is.null,verification_status.neq.verified')
-            .order('created_at', { ascending: false }),
-        supabase.from('vendor_verifications').select('vendor_id').eq('status', 'pending'),
+    const svc = getServiceClient()
+    const vendors = await getWaitingVendors(svc)
+    const ids = vendors.map(v => v.id)
+    const [{ data: extra }, history] = await Promise.all([
+        ids.length ? svc.from('profiles').select('id, phone, city').in('id', ids) : Promise.resolve({ data: [] as any[] }),
+        getReminderHistory(svc, ids),
     ])
-    const withRequest = new Set((pending || []).map(p => p.vendor_id))
-    return { vendors: (vendors || []).filter(v => !withRequest.has(v.id)) }
+    const extraMap = new Map(((extra || []) as any[]).map(r => [r.id, r]))
+
+    const reminders: Record<string, WaitingVendorReminderInfo> = {}
+    if (history) {
+        // État Brevo (délivré / ouvert…) du dernier e-mail de chaque vendeur
+        const lastRows = ids.map(id => history.find(h => h.vendor_id === id)).filter(Boolean) as ReminderRow[]
+        const states = await Promise.all(lastRows.map(r =>
+            r.status === 'sent' && r.provider_message_id ? getBrevoDeliveryState(r.provider_message_id) : Promise.resolve('unknown' as BrevoDeliveryState)
+        ))
+        const stateById = new Map(lastRows.map((r, i) => [r.vendor_id, states[i]]))
+        for (const v of vendors) {
+            const mine = history.filter(h => h.vendor_id === v.id)
+            const autoSent = mine.filter(h => h.trigger === 'auto' && h.status === 'sent').length
+            const last = mine[0]
+            let nextAutoAt: string | null = null
+            if (autoSent < AUTO_REMINDER_DAYS.length && v.email) {
+                const due = new Date(v.created_at).getTime() + AUTO_REMINDER_DAYS[autoSent] * 86_400_000
+                const gap = last ? new Date(last.sent_at).getTime() + 36 * 3_600_000 : 0
+                nextAutoAt = new Date(Math.max(due, gap, Date.now())).toISOString()
+            }
+            reminders[v.id] = {
+                count: mine.filter(h => h.status === 'sent').length,
+                last: last ? {
+                    sent_at: last.sent_at,
+                    trigger: last.trigger,
+                    status: last.status,
+                    error: last.error,
+                    delivery: stateById.get(v.id) ?? 'unknown',
+                } : null,
+                nextAutoAt,
+            }
+        }
+    }
+
+    return {
+        vendors: vendors.map(v => ({ ...v, ...(extraMap.get(v.id) || {}) })),
+        reminders,
+        remindersReady: history !== null,
+        brevoReady: isBrevoConfigured(),
+    }
+}
+
+/** Admin : envoie tout de suite une relance e-mail à un vendeur bloqué. */
+export async function adminSendVerificationReminder(vendorId: string): Promise<{ success: true } | { error: string }> {
+    const supabase = await getSupabase()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { error: 'Non connecté' }
+    const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
+    if (profile?.role !== 'admin') return { error: 'Réservé aux administrateurs' }
+
+    const zone = await assertAdminCanActOnVendorCity(supabase, user.id, vendorId)
+    if (zone.error) return { error: zone.error }
+
+    if (!isBrevoConfigured()) return { error: 'Envoi d’e-mails pas encore activé (clé Brevo manquante sur Vercel).' }
+
+    const svc = getServiceClient()
+    const vendor = (await getWaitingVendors(svc)).find(v => v.id === vendorId)
+    if (!vendor) return { error: 'Ce vendeur a déjà envoyé ses pièces ou est déjà vérifié.' }
+
+    const history = await getReminderHistory(svc, [vendorId])
+    if (history === null) return { error: 'Journal des relances absent : appliquez d’abord la migration SQL.' }
+    const last = history[0]
+    if (last && last.status === 'sent' && Date.now() - new Date(last.sent_at).getTime() < 10 * 60_000) {
+        return { error: 'Une relance vient déjà de partir il y a moins de 10 minutes.' }
+    }
+
+    const res = await sendVerificationReminder(svc, vendor, {
+        number: history.filter(h => h.status === 'sent').length + 1,
+        trigger: 'manual',
+        sentBy: user.id,
+    })
+    return res.ok ? { success: true } : { error: `Échec de l’envoi : ${res.error}` }
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { ShieldCheck, Check, X, Loader2, Clock, Eye, ChevronDown, ChevronUp, User, Phone, MapPin, Mail } from 'lucide-react'
+import { ShieldCheck, Check, X, Loader2, Clock, Eye, ChevronDown, ChevronUp, User, Phone, MapPin, Mail, Send, AlertTriangle } from 'lucide-react'
 import { toast } from 'sonner'
 import { safeGetUser } from '@/lib/supabase-utils'
 import { useRealtime } from '@/hooks/useRealtime'
@@ -12,6 +12,8 @@ import {
     adminApproveVerification,
     adminRejectVerification,
     adminGetVendorsWithoutRequest,
+    adminSendVerificationReminder,
+    type WaitingVendorReminderInfo,
 } from '@/app/actions/verifications'
 import { formatAdminDateTime } from '@/lib/formatDateTime'
 
@@ -28,10 +30,35 @@ export default function AdminVerificationsPage() {
     const [expandedId, setExpandedId] = useState<string | null>(null)
     const [zoomImage, setZoomImage] = useState<string | null>(null)
     const [waiting, setWaiting] = useState<any[]>([])
+    const [reminders, setReminders] = useState<Record<string, WaitingVendorReminderInfo>>({})
+    const [remindersReady, setRemindersReady] = useState(true)
+    const [brevoReady, setBrevoReady] = useState(true)
+    const [sendingReminder, setSendingReminder] = useState<string | null>(null)
 
-    useEffect(() => {
-        adminGetVendorsWithoutRequest().then(r => setWaiting(r.vendors || [])).catch(() => {})
+    const loadWaiting = useCallback(() => {
+        adminGetVendorsWithoutRequest()
+            .then(r => {
+                setWaiting(r.vendors || [])
+                setReminders(r.reminders || {})
+                setRemindersReady(r.remindersReady)
+                setBrevoReady(r.brevoReady)
+            })
+            .catch(() => {})
     }, [])
+
+    useEffect(() => { loadWaiting() }, [loadWaiting])
+
+    const handleSendReminder = async (vendorId: string, name: string, email: string) => {
+        if (!confirm(`Envoyer maintenant un e-mail de relance à ${name} (${email}) ?`)) return
+        setSendingReminder(vendorId)
+        const res = await adminSendVerificationReminder(vendorId)
+        setSendingReminder(null)
+        if ('error' in res) toast.error(res.error)
+        else {
+            toast.success(`E-mail de relance émis vers ${email}`)
+            loadWaiting()
+        }
+    }
 
     const fetchVerifications = async () => {
         setLoading(true)
@@ -121,6 +148,14 @@ export default function AdminVerificationsPage() {
                         <p className="text-[11px] text-amber-700/80 dark:text-amber-300/70 mb-3">
                             Compte créé mais aucune demande reçue : relancez-les pour qu&apos;ils envoient leur pièce d&apos;identité depuis « Vérification » dans leur espace vendeur.
                         </p>
+                        <p className="text-[11px] text-amber-800 dark:text-amber-300 mb-3 flex items-start gap-1.5">
+                            <Send size={12} className="mt-0.5 shrink-0" />
+                            {!brevoReady
+                                ? 'Relances e-mail automatiques : en attente de la clé Brevo sur Vercel.'
+                                : !remindersReady
+                                    ? 'Relances e-mail automatiques : en attente de la migration SQL (journal des envois).'
+                                    : 'Relances e-mail automatiques actives : chaque matin vers 9 h, 1, 3 puis 7 jours après l’inscription (3 au maximum).'}
+                        </p>
                         <ul className="space-y-2">
                             {waiting.map(v => {
                                 const name = v.shop_name || v.store_name || `${v.first_name ?? ''} ${v.last_name ?? ''}`.trim() || 'Sans nom'
@@ -133,6 +168,18 @@ export default function AdminVerificationsPage() {
                                         {v.phone && <a href={`tel:+${intl}`} className="flex items-center gap-1 text-blue-600"><Phone size={12} /> {v.phone}</a>}
                                         {intl && <a href={`https://wa.me/${intl}`} target="_blank" rel="noopener noreferrer" className="text-green-600 font-bold">WhatsApp</a>}
                                         {v.email && <a href={`mailto:${v.email}`} className="flex items-center gap-1 text-slate-500"><Mail size={12} /> {v.email}</a>}
+                                        <ReminderStatus info={reminders[v.id]} hasEmail={!!v.email} />
+                                        {v.email && brevoReady && remindersReady && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleSendReminder(v.id, name, v.email)}
+                                                disabled={sendingReminder === v.id}
+                                                className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-[11px] font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                                            >
+                                                {sendingReminder === v.id ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
+                                                Relancer par e-mail
+                                            </button>
+                                        )}
                                     </li>
                                 )
                             })}
@@ -441,5 +488,40 @@ export default function AdminVerificationsPage() {
                     </div>
                 )}
             </div>
+    )
+}
+
+const DELIVERY_LABEL: Record<string, { text: string; cls: string }> = {
+    sent: { text: 'émis', cls: 'text-blue-600' },
+    unknown: { text: 'émis', cls: 'text-blue-600' },
+    delivered: { text: 'délivré', cls: 'text-green-600' },
+    opened: { text: 'ouvert', cls: 'text-green-700' },
+    clicked: { text: 'lien cliqué', cls: 'text-green-700' },
+    bounced: { text: 'adresse invalide', cls: 'text-red-600' },
+    blocked: { text: 'bloqué', cls: 'text-red-600' },
+    spam: { text: 'signalé spam', cls: 'text-red-600' },
+}
+
+function ReminderStatus({ info, hasEmail }: { info?: WaitingVendorReminderInfo; hasEmail: boolean }) {
+    if (!hasEmail) return <span className="w-full text-[11px] text-slate-400">Pas d’e-mail : relance par téléphone ou WhatsApp</span>
+    if (!info) return null
+    const next = info.nextAutoAt ? `Prochaine relance auto : ${formatAdminDateTime(info.nextAutoAt)}` : 'Relances auto terminées'
+    if (!info.last) {
+        return <span className="w-full text-[11px] text-slate-400">Aucun e-mail envoyé pour l’instant · {next}</span>
+    }
+    if (info.last.status === 'failed') {
+        return (
+            <span className="w-full text-[11px] text-red-600 flex items-center gap-1">
+                <AlertTriangle size={11} /> Échec de l’envoi le {formatAdminDateTime(info.last.sent_at)}{info.last.error ? ` (${info.last.error})` : ''} · {next}
+            </span>
+        )
+    }
+    const d = DELIVERY_LABEL[info.last.delivery] ?? DELIVERY_LABEL.sent
+    return (
+        <span className="w-full text-[11px] text-slate-500">
+            <Mail size={11} className="inline -mt-0.5 mr-1" />
+            {info.count} e-mail{info.count > 1 ? 's' : ''} envoyé{info.count > 1 ? 's' : ''} · dernier le {formatAdminDateTime(info.last.sent_at)}
+            {info.last.trigger === 'manual' ? ' (manuel)' : ' (auto)'} : <b className={d.cls}>{d.text}</b> · {next}
+        </span>
     )
 }

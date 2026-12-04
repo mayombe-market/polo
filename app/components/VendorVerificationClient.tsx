@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { submitVerification } from '@/app/actions/verifications'
+import { compressDocumentPhoto } from '@/lib/compressImageForUpload'
 
 interface Props {
     user: any
@@ -159,7 +160,9 @@ function PhotoUploadZone({
 export default function VendorVerificationClient({ user, profile, existingVerification }: Props) {
     const router = useRouter()
     const supabase = getSupabaseBrowserClient()
-    const status = profile?.verification_status || 'unverified'
+    // « En attente » sans demande enregistrée (ancien envoi interrompu) : le vendeur doit pouvoir renvoyer
+    const rawStatus = profile?.verification_status || 'unverified'
+    const status = rawStatus === 'pending' && existingVerification?.status !== 'pending' ? 'unverified' : rawStatus
 
     // ── State ──────────────────────────────────────────────────────────────
     const [vendorProfileType, setVendorProfileType] = useState<'particulier' | 'entreprise'>('particulier')
@@ -184,8 +187,9 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
 
     // ── Handlers ───────────────────────────────────────────────────────────
     const validateAndSetPhoto = (file: File): File | null => {
-        if (file.size > 5 * 1024 * 1024) { toast.error('La photo ne doit pas dépasser 5 Mo'); return null }
-        if (!file.type.startsWith('image/')) { toast.error('Seules les images sont acceptées'); return null }
+        // Les photos de téléphone font souvent 5 à 12 Mo : elles sont allégées automatiquement à l'envoi
+        if (file.size > 25 * 1024 * 1024) { toast.error('Photo trop lourde (25 Mo max). Reprenez-la avec l\'appareil photo.'); return null }
+        if (file.type && !file.type.startsWith('image/')) { toast.error('Seules les images sont acceptées'); return null }
         return file
     }
 
@@ -203,7 +207,14 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
         setIdPhotoBackPreview(URL.createObjectURL(valid))
     }
 
-    const uploadImage = async (file: File, basePath: string, label: string): Promise<string | null> => {
+    const uploadImage = async (rawFile: File, basePath: string, label: string): Promise<string | null> => {
+        setUploadProgress(`Préparation ${label}…`)
+        const file = await compressDocumentPhoto(rawFile)
+        if (file.size > 8 * 1024 * 1024) {
+            toast.error('Photo trop lourde même après compression. Reprenez-la en photo normale (pas en mode « haute résolution »).')
+            setUploadProgress('')
+            return null
+        }
         const ext = extFromFile(file)
         const path = `${basePath}.${ext}`
         const contentType = contentTypeForFile(file, ext)

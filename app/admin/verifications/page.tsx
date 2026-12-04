@@ -11,6 +11,7 @@ import {
     adminGetAllVerifications,
     adminApproveVerification,
     adminRejectVerification,
+    adminGetVendorsWithoutRequest,
 } from '@/app/actions/verifications'
 import { formatAdminDateTime } from '@/lib/formatDateTime'
 
@@ -26,6 +27,11 @@ export default function AdminVerificationsPage() {
     const [rejectReason, setRejectReason] = useState('')
     const [expandedId, setExpandedId] = useState<string | null>(null)
     const [zoomImage, setZoomImage] = useState<string | null>(null)
+    const [waiting, setWaiting] = useState<any[]>([])
+
+    useEffect(() => {
+        adminGetVendorsWithoutRequest().then(r => setWaiting(r.vendors || [])).catch(() => {})
+    }, [])
 
     const fetchVerifications = async () => {
         setLoading(true)
@@ -105,6 +111,34 @@ export default function AdminVerificationsPage() {
                         </p>
                     </div>
                 </div>
+
+                {/* Vendeurs dont les pièces ne sont jamais arrivées */}
+                {waiting.length > 0 && (
+                    <div className="mb-6 rounded-2xl border border-amber-200 dark:border-amber-800/40 bg-amber-50 dark:bg-amber-900/10 p-4">
+                        <p className="text-xs font-black uppercase text-amber-700 dark:text-amber-400 mb-1">
+                            {waiting.length} vendeur{waiting.length > 1 ? 's' : ''} sans pièces envoyées
+                        </p>
+                        <p className="text-[11px] text-amber-700/80 dark:text-amber-300/70 mb-3">
+                            Compte créé mais aucune demande reçue : relancez-les pour qu&apos;ils envoient leur pièce d&apos;identité depuis « Vérification » dans leur espace vendeur.
+                        </p>
+                        <ul className="space-y-2">
+                            {waiting.map(v => {
+                                const name = v.shop_name || v.store_name || `${v.first_name ?? ''} ${v.last_name ?? ''}`.trim() || 'Sans nom'
+                                const digits = String(v.phone || '').replace(/\D/g, '')
+                                const intl = digits ? (digits.startsWith('242') ? digits : `242${digits.replace(/^0+/, '')}`) : ''
+                                return (
+                                    <li key={v.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs bg-white dark:bg-slate-900 rounded-xl px-3 py-2">
+                                        <span className="font-bold dark:text-white">{name}</span>
+                                        <span className="text-slate-400">inscrit le {formatAdminDateTime(v.created_at)}</span>
+                                        {v.phone && <a href={`tel:+${intl}`} className="flex items-center gap-1 text-blue-600"><Phone size={12} /> {v.phone}</a>}
+                                        {intl && <a href={`https://wa.me/${intl}`} target="_blank" rel="noopener noreferrer" className="text-green-600 font-bold">WhatsApp</a>}
+                                        {v.email && <a href={`mailto:${v.email}`} className="flex items-center gap-1 text-slate-500"><Mail size={12} /> {v.email}</a>}
+                                    </li>
+                                )
+                            })}
+                        </ul>
+                    </div>
+                )}
 
                 {/* Tabs */}
                 <div className="flex gap-2 mb-6">

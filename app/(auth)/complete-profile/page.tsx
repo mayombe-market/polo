@@ -14,6 +14,7 @@ import { SYSTEM_FONT_STACK } from '@/lib/systemFontStack'
 import { LEGAL_SIGNUP } from '@/lib/legal/termsRoutes'
 import { FEATURES } from '@/lib/featureFlags'
 import { trackBehaviorEvent } from '@/app/actions/behaviorAnalytics'
+import { notifyAdminNewVendorSignup } from '@/app/actions/vendorEmails'
 import { captureAnalyticsContext } from '@/lib/analytics'
 
 // Types de vendeur disponibles — masquer les modules non activés sans supprimer le code
@@ -305,6 +306,7 @@ export default function CompleteProfilePage() {
             // Si vendeur → étape abonnement (si activé) ou dashboard directement
             if (role === 'vendor') {
                 setLoading(false)
+                void notifyAdminNewVendorSignup().catch(() => {})
                 void (async () => {
                     try {
                         const ctx = captureAnalyticsContext()
@@ -366,6 +368,7 @@ export default function CompleteProfilePage() {
                 })
                 .eq('id', authUser!.id)
             if (dbError) throw new Error(dbError.message)
+            void notifyAdminNewVendorSignup().catch(() => {})
             void (async () => {
                 try {
                     const ctx = captureAnalyticsContext()

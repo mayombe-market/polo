@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
-import { LayoutDashboard, Package, ShoppingBag, Truck, ShieldCheck, Users, Megaphone, CreditCard, Zap, Hotel, Star, UsersRound, AlertTriangle, BarChart3 } from 'lucide-react'
+import { LayoutDashboard, Package, ShoppingBag, Truck, ShieldCheck, Users, Megaphone, CreditCard, Zap, Hotel, Star, UsersRound, AlertTriangle, BarChart3, Mail } from 'lucide-react'
 import { useRealtime } from '@/hooks/useRealtime'
 
 const supabase = getSupabaseBrowserClient()
@@ -18,6 +18,7 @@ const links = [
     { href: '/admin/products',      label: 'Produits',     icon: ShoppingBag,     badgeKey: null },
     { href: '/admin/verifications', label: 'Vérifications',icon: ShieldCheck,     badgeKey: 'verifications' as const },
     { href: '/admin/vendors',       label: 'Vendeurs',     icon: Users,           badgeKey: null },
+    { href: '/admin/emails',        label: 'E-mails',      icon: Mail,            badgeKey: null },
     { href: '/admin/hotels',        label: 'Hôtels',       icon: Hotel,           badgeKey: 'hotels' as const },
     { href: '/admin/reviews',       label: 'Avis',         icon: Star,            badgeKey: null },
     { href: '/admin/subscriptions', label: 'Abonnements',  icon: CreditCard,      badgeKey: 'subscriptions' as const },

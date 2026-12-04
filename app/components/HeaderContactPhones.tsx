@@ -9,12 +9,28 @@ const PHONES = [
 ] as const
 
 type Props = {
-    /** Mobile : bandeau pleine largeur un peu plus compact */
-    variant?: 'inline' | 'banner'
+    /** Mobile : bandeau pleine largeur un peu plus compact ; slim = une seule ligne (en-tête replié) */
+    variant?: 'inline' | 'banner' | 'slim'
 }
 
 export default function HeaderContactPhones({ variant = 'inline' }: Props) {
     const isBanner = variant === 'banner'
+
+    if (variant === 'slim') {
+        return (
+            <div
+                className="flex items-center justify-center gap-3 text-[11px] font-bold text-slate-600 dark:text-slate-300"
+                aria-label="Contacter pour commander par téléphone"
+            >
+                <span>Commander :</span>
+                {PHONES.map(({ tel, display }) => (
+                    <a key={tel} href={`tel:${tel}`} className="font-mono font-black tabular-nums text-[#163D2B] dark:text-amber-300 no-underline">
+                        {display}
+                    </a>
+                ))}
+            </div>
+        )
+    }
 
     return (
         <div

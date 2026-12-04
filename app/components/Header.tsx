@@ -46,6 +46,10 @@ export default function Header() {
     const [showAuthModal, setShowAuthModal] = useState(false)
     const [showUserMenu, setShowUserMenu] = useState(false)
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+    // Mobile : seule la ligne du logo reste collée ; la recherche et les numéros défilent avec la page.
+    // Quand les numéros sont sortis de l'écran, une ligne fine les rappelle sous le logo.
+    const mobileExtrasRef = useRef<HTMLDivElement>(null)
+    const [extrasHidden, setExtrasHidden] = useState(false)
     const [unreadNotifCount, setUnreadNotifCount] = useState(0)
     /** Catégories menu burger (chargées une fois à l’ouverture) */
     /** `null` = pas encore chargé (première ouverture du menu) */
@@ -82,6 +86,14 @@ export default function Header() {
             setUnreadNotifCount(0)
         }
     }, [user?.id])
+
+    useEffect(() => {
+        const el = mobileExtrasRef.current
+        if (!el || typeof IntersectionObserver === 'undefined') return
+        const obs = new IntersectionObserver(([entry]) => setExtrasHidden(!entry.isIntersecting), { threshold: 0 })
+        obs.observe(el)
+        return () => obs.disconnect()
+    }, [])
 
     // Mesurer la hauteur du header quand le menu s'ouvre (pour positionner le drawer fixed)
     useEffect(() => {
@@ -281,18 +293,25 @@ export default function Header() {
                 </div>
             </div>
 
-            {/* Mobile : barre de recherche pleine largeur (toujours visible, comme Jumia) */}
-            <div className="md:hidden border-t border-slate-200/60 dark:border-slate-800 px-3 py-2 bg-white dark:bg-slate-900">
-                <SearchBar />
-            </div>
-
-            {/* Mobile : numéros visibles (desktop les a entre logo et recherche) */}
-            <div className="md:hidden border-t border-slate-200/80 bg-slate-50/80 px-2 py-2 dark:border-slate-800 dark:bg-slate-950/40">
-                <HeaderContactPhones variant="banner" />
-            </div>
+            {/* Mobile : rappel des numéros quand le bandeau complet est sorti de l'écran (positionné hors du flux : rien ne bouge) */}
+            {extrasHidden && !mobileMenuOpen && (
+                <div className="md:hidden absolute inset-x-0 top-full border-b border-slate-200/80 bg-slate-50/95 px-2 py-1 backdrop-blur-sm shadow-sm dark:border-slate-800 dark:bg-slate-950/90">
+                    <HeaderContactPhones variant="slim" />
+                </div>
+            )}
 
             <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
         </header>
+
+        {/* Mobile : recherche + numéros, hors de la partie collée → ils défilent avec la page */}
+        <div ref={mobileExtrasRef} className="md:hidden">
+            <div className="border-b border-slate-200/60 dark:border-slate-800 px-3 py-2 bg-white dark:bg-slate-900">
+                <SearchBar />
+            </div>
+            <div className="border-b border-slate-200/80 bg-slate-50/80 px-2 py-2 dark:border-slate-800 dark:bg-slate-950/40">
+                <HeaderContactPhones variant="banner" />
+            </div>
+        </div>
 
         {/* MOBILE MENU DRAWER — fixed en dehors du header sticky pour que le scroll fonctionne sur iOS */}
         {mobileMenuOpen && (

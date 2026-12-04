@@ -2,6 +2,7 @@
 
 import { assertAdminCanActOnVendorCity } from '@/lib/adminZoneServer'
 import { createServerClient } from '@supabase/ssr'
+import { createClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import { trackBehaviorEvent } from './behaviorAnalytics'
 import { createNotification } from '@/app/actions/notifications'
@@ -30,6 +31,40 @@ async function getSupabase() {
     )
 }
 
+const VERIFICATION_BUCKET = 'vendor-verifications'
+
+/** Chemin du fichier dans le bucket, à partir de l'URL signée enregistrée (qui expire au bout de 90 jours). */
+function storagePathFromUrl(url: unknown): string | null {
+    if (typeof url !== 'string' || !url) return null
+    const marker = `/${VERIFICATION_BUCKET}/`
+    const i = url.indexOf(marker)
+    if (i === -1) return null
+    return decodeURIComponent(url.slice(i + marker.length).split('?')[0])
+}
+
+/**
+ * Admin uniquement (déjà vérifié par l'appelant) : remplace les liens photo enregistrés
+ * par des liens neufs valables 1 h, pour que les pièces restent visibles même après expiration.
+ */
+async function withFreshPhotoUrls<T extends Record<string, unknown>>(rows: T[]): Promise<T[]> {
+    const svc = createClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.SUPABASE_SERVICE_ROLE_KEY!,
+        { auth: { autoRefreshToken: false, persistSession: false } }
+    )
+    const fields = ['id_photo_url', 'cni_photo_url', 'passport_photo_url', 'shop_photo_url'] as const
+    return Promise.all(rows.map(async row => {
+        const out: Record<string, unknown> = { ...row }
+        for (const field of fields) {
+            const path = storagePathFromUrl(row[field])
+            if (!path) continue
+            const { data } = await svc.storage.from(VERIFICATION_BUCKET).createSignedUrl(path, 60 * 60)
+            if (data?.signedUrl) out[field] = data.signedUrl
+        }
+        return out as T
+    }))
+}
+
 /** Soumettre une demande de vérification vendeur */
 export async function submitVerification(input: {
     vendorProfileType?: 'particulier' | 'entreprise'
@@ -55,7 +90,17 @@ export async function submitVerification(input: {
         .single()
 
     if (profile?.role !== 'vendor') return { error: 'Réservé aux vendeurs' }
-    if (profile?.verification_status === 'pending') return { error: 'Une demande est déjà en cours de traitement' }
+    if (profile?.verification_status === 'pending') {
+        // Statut « en attente » sans demande réelle (ancien envoi interrompu) : on laisse renvoyer
+        const { data: pendingRow } = await supabase
+            .from('vendor_verifications')
+            .select('id')
+            .eq('vendor_id', user.id)
+            .eq('status', 'pending')
+            .limit(1)
+            .maybeSingle()
+        if (pendingRow) return { error: 'Une demande est déjà en cours de traitement' }
+    }
     if (profile?.verification_status === 'verified') return { error: 'Votre compte est déjà vérifié' }
 
     const parsed = VendorVerificationSubmitSchema.safeParse(input)
@@ -203,7 +248,7 @@ export async function adminGetPendingVerifications() {
         .eq('status', 'pending')
         .order('created_at', { ascending: false })
 
-    return { verifications: data || [] }
+    return { verifications: await withFreshPhotoUrls(data || []) }
 }
 
 /** Admin : récupérer toutes les vérifications (historique) */
@@ -232,7 +277,7 @@ export async function adminGetAllVerifications() {
         .order('created_at', { ascending: false })
         .limit(100)
 
-    return { verifications: data || [] }
+    return { verifications: await withFreshPhotoUrls(data || []) }
 }
 
 /** Admin : approuver une vérification */
@@ -366,4 +411,31 @@ export async function adminRejectVerification(verificationId: string, reason: st
     }
 
     return { success: true }
+}
+
+/** Admin : vendeurs non vérifiés qui n'ont aucune demande en attente (pièces jamais reçues) */
+export async function adminGetVendorsWithoutRequest() {
+    const supabase = await getSupabase()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { vendors: [] }
+
+    const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .single()
+
+    if (profile?.role !== 'admin') return { vendors: [] }
+
+    const [{ data: vendors }, { data: pending }] = await Promise.all([
+        supabase
+            .from('profiles')
+            .select('id, first_name, last_name, shop_name, store_name, email, phone, city, verification_status, created_at')
+            .eq('role', 'vendor')
+            .or('verification_status.is.null,verification_status.neq.verified')
+            .order('created_at', { ascending: false }),
+        supabase.from('vendor_verifications').select('vendor_id').eq('status', 'pending'),
+    ])
+    const withRequest = new Set((pending || []).map(p => p.vendor_id))
+    return { vendors: (vendors || []).filter(v => !withRequest.has(v.id)) }
 }

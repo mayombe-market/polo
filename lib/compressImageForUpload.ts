@@ -83,3 +83,28 @@ export async function compressImageForUpload(file: File): Promise<File> {
         lastModified: Date.now(),
     })
 }
+
+/**
+ * Photo de pièce d'identité : le texte doit rester lisible pour l'admin,
+ * mais le fichier doit passer sur un réseau mobile lent.
+ * Côté max 1800 px, ~800 Ko. En cas d'échec (HEIC, navigateur ancien), renvoie le fichier d'origine.
+ */
+export async function compressDocumentPhoto(file: File): Promise<File> {
+    if (!file.type.startsWith('image/') || file.type === 'image/gif') return file
+    if (file.size <= 800 * 1024) return file
+    try {
+        const blob = await imageCompression(file, {
+            maxSizeMB: 0.8,
+            maxWidthOrHeight: 1800,
+            useWebWorker: USE_WEB_WORKER,
+            initialQuality: 0.82,
+            fileType: 'image/jpeg',
+            preserveExif: false,
+        })
+        if (!blob || blob.size === 0 || blob.size >= file.size) return file
+        const baseName = file.name.replace(/\.[^.]+$/, '') || 'document'
+        return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg', lastModified: Date.now() })
+    } catch {
+        return file
+    }
+}

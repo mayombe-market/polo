@@ -59,7 +59,19 @@ export async function adminDeleteVendor(vendorId: string): Promise<{ success: tr
     const { error: cascadeErr } = await svc().rpc('admin_delete_vendor_cascade', {
         p_vendor_id: vendorId,
     })
-    if (cascadeErr) return { error: `Erreur nettoyage données : ${cascadeErr.message}` }
+    if (cascadeErr) {
+        // Garde-fou SQL : un vendeur qui a déjà vendu ou acheté ne peut pas être effacé
+        if (cascadeErr.message.startsWith('HISTORIQUE:')) {
+            return {
+                error: `Suppression impossible : ce compte a un historique de commandes (${cascadeErr.message.replace('HISTORIQUE:', '').trim()}). ` +
+                    'Pour ne pas perdre cet historique, utilisez plutôt « Suspendre » (il ne peut plus vendre) ou « Rétrograder » (il redevient client).',
+            }
+        }
+        if (/does not exist/i.test(cascadeErr.message)) {
+            return { error: 'La fonction de suppression n’est pas à jour : appliquez supabase-delete-vendor-cascade.sql (v3) dans Supabase.' }
+        }
+        return { error: `Erreur nettoyage données : ${cascadeErr.message}` }
+    }
 
     // Supprimer le compte auth (toutes les FK sont déjà nettoyées)
     const { error: deleteErr } = await svc().auth.admin.deleteUser(vendorId)

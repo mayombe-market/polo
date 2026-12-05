@@ -5,7 +5,7 @@ import { SYSTEM_FONT_STACK } from '@/lib/systemFontStack'
 import { MtnMomoLogo, AirtelMoneyLogo } from '@/app/components/MobileMoneyBranding'
 import { BadgeCheck, Smartphone, Tag, Banknote, Mail, MapPin, Heart } from 'lucide-react'
 
-const WA_HREF = 'https://wa.me/242068954321'
+const WA_HREF = 'https://wa.me/242064488244'
 
 function trackWa() {
     void (async () => {
@@ -126,7 +126,7 @@ export default function Footer() {
                                 onClick={trackWa}
                                 style={{ color: '#25D366', fontSize: 12, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 6 }}
                             >
-                                <WhatsAppIcon size={12} color="#25D366" /> WhatsApp : +242 06 895 43 21
+                                <WhatsAppIcon size={12} color="#25D366" /> WhatsApp : +242 06 448 82 44
                             </a>
                         </div>
                     </div>

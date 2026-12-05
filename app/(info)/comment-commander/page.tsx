@@ -298,7 +298,7 @@ function MockupPaymentMomo() {
           }}>
             <div style={{ fontSize: 10, color: "#888", marginBottom: 2 }}>Envoyez le montant au numéro :</div>
             <div style={{ fontSize: 20, fontWeight: 900, color: "#F59E0B", letterSpacing: 2 }}>
-              06 895 43 21
+              06 448 82 44
             </div>
             <div style={{ fontSize: 10, color: "#666", marginTop: 2 }}>Montant exact : <strong style={{ color: "#fff" }}>33 000 FCFA</strong></div>
           </div>
@@ -369,7 +369,7 @@ function MockupSMS() {
               </div>
             </div>
             <div style={{ fontSize: 11, color: "#444", lineHeight: 1.6 }}>
-              Vous avez envoyé <strong>33 000 FCFA</strong> au <strong>06 895 43 21</strong>.
+              Vous avez envoyé <strong>33 000 FCFA</strong> au <strong>06 448 82 44</strong>.
               <br />ID transaction :{" "}
               <strong style={{ color: "#F59E0B", fontSize: 13, letterSpacing: 1 }}>
                 4521037864
@@ -1076,7 +1076,7 @@ export default function CommentCommanderPage() {
         </div>
         <p style={{ color: "#444", fontSize: 13, marginTop: 24 }}>
           Une question ? WhatsApp{" "}
-          <strong style={{ color: "#25D366" }}>+242 06 895 43 21</strong>
+          <strong style={{ color: "#25D366" }}>+242 06 448 82 44</strong>
           {" "}· mayombemarket@gmail.com
         </p>
       </div>

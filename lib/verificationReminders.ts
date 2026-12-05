@@ -1,7 +1,7 @@
 import 'server-only'
 import { escapeHtml } from '@/lib/escapeHtml'
 import { sendBrevoEmail, isBrevoConfigured } from '@/lib/brevo'
-import { EMAIL_LOGO_LEFT } from '@/lib/emailBrand'
+import { EMAIL_LOGO_LEFT, EMAIL_SITE_LINK } from '@/lib/emailBrand'
 
 /** Client Supabase service_role (typage lâche pour éviter TS2589). */
 type AnyClient = { from: (table: string) => any }
@@ -84,7 +84,7 @@ export function reminderEmail(v: WaitingVendor, number: number): { subject: stri
         <p style="margin:0;font-size:13px;color:#475569;line-height:1.6">Besoin d'aide ? WhatsApp <a href="https://wa.me/242064488244" style="color:#16a34a;font-weight:700">+242 06 448 82 44</a> ou répondez simplement à cet e-mail.</p>
       </div>
     </div>
-    <p style="text-align:center;font-size:11px;color:#94a3b8;margin:14px 0 0">Vous recevez cet e-mail car vous avez créé un compte vendeur sur mayombe-market.com.</p>
+    <p style="text-align:center;font-size:11px;color:#94a3b8;margin:14px 0 0">Vous recevez cet e-mail car vous avez créé un compte vendeur sur ${EMAIL_SITE_LINK}.</p>
   </div>
 </body></html>`
     return { subject, html }

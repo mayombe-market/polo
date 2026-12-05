@@ -1,5 +1,5 @@
 import { escapeHtml } from '@/lib/escapeHtml'
-import { EMAIL_LOGO } from '@/lib/emailBrand'
+import { EMAIL_LOGO, EMAIL_SITE_LINK } from '@/lib/emailBrand'
 
 const SITE = 'https://www.mayombe-market.com'
 
@@ -51,7 +51,7 @@ function layout(title: string, subtitle: string, accent: string, body: string): 
   </div>
   <div style="padding:28px 28px 8px;">${body}</div>
   <div style="background:#1c1917;padding:20px 28px;text-align:center;">
-    <p style="color:#a8a29e;font-size:11px;margin:0;">Mayombe Market · Brazzaville, République du Congo</p>
+    <p style="color:#a8a29e;font-size:11px;margin:0;">Mayombe Market · ${EMAIL_SITE_LINK} · Brazzaville, République du Congo</p>
     <p style="color:#57534e;font-size:10px;margin:5px 0 0;">Le paiement est fait directement au vendeur. Mayombe Market met en relation acheteurs et vendeurs.</p>
   </div>
 </div>

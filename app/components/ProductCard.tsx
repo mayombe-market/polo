@@ -45,6 +45,24 @@ export interface ProductCardProduct {
     created_at?: string | null
     /** Prix barré — fonctionnalité pro/premium */
     compare_price?: number | null
+    /** Description du vendeur : son début prolonge le nom sur la carte */
+    description?: string | null
+}
+
+/**
+ * Suite du nom sur la carte : début de la description, sans répéter le nom.
+ * « Savon noir au curcuma » + « Aide à uniformiser le teint… » → « Savon noir au curcuma, aide à uniformiser le teint… »
+ */
+function cardTagline(name: string, description?: string | null): { joiner: string; text: string } | null {
+    let d = (description || '').replace(/\s+/g, ' ').trim()
+    if (!d) return null
+    const n = name.trim().toLowerCase()
+    if (n && d.toLowerCase().startsWith(n)) d = d.slice(n.length).replace(/^[\s,.;:–—-]+/, '')
+    if (!d || d.toLowerCase() === n) return null
+    d = d.slice(0, 160)
+    // Minuscule en début de suite, sauf sigles / noms (2e lettre majuscule)
+    if (/^[A-ZÀ-Ý][a-zà-ÿ]/.test(d)) d = d[0].toLowerCase() + d.slice(1)
+    return { joiner: ', ', text: d }
 }
 
 export type ProductCardProps = {
@@ -170,6 +188,7 @@ function ProductCardInner({
 
     const displayName = product.name?.trim() || 'Produit'
     const categoryLabel = product.category?.trim() || 'Collection'
+    const tagline = cardTagline(displayName, product.description)
 
     return (
         <Link
@@ -237,8 +256,10 @@ function ProductCardInner({
                 <p className="text-[9px] font-black uppercase tracking-[0.18em] text-amber-600 dark:text-amber-500 mb-1 truncate">
                     {categoryLabel}
                 </p>
-                <h3 className="text-[13px] font-bold text-stone-900 dark:text-stone-50 line-clamp-1 leading-snug mb-3">
-                    {displayName}
+                {/* Nom + suite de la phrase (début de la description), sur 3 lignes max */}
+                <h3 className="text-[13px] leading-snug mb-3 line-clamp-3 min-h-[3lh]">
+                    <span className="font-bold text-stone-900 dark:text-stone-50">{displayName}</span>
+                    {tagline && <span className="font-normal text-stone-500 dark:text-stone-400">{tagline.joiner}{tagline.text}</span>}
                 </h3>
 
                 <div className="flex items-end justify-between gap-2">
@@ -305,6 +326,7 @@ const propsAreEqual = (prev: ProductCardProps, next: ProductCardProps) => {
         a.name === b.name &&
         a.price === b.price &&
         a.compare_price === b.compare_price &&
+        a.description === b.description &&
         a.img === b.img &&
         a.image_url === b.image_url &&
         JSON.stringify(a.images_gallery ?? null) === JSON.stringify(b.images_gallery ?? null) &&

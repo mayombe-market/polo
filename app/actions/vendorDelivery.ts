@@ -9,6 +9,7 @@ import {
     type VendorDeliveryOption,
 } from '@/lib/vendorDelivery'
 import { computeCartDelivery, type CartDeliveryQuote } from '@/lib/vendorDeliveryServer'
+import { formatNumber } from '@/lib/formatNumber'
 
 function svc() {
     return createClient(
@@ -121,9 +122,9 @@ export async function updateVendorDeliverySettings(input: {
     const base = intInRange(input.delivery_base_fee, DELIVERY_LIMITS.baseFeeMax)
     const perKm = intInRange(input.delivery_fee_per_km, DELIVERY_LIMITS.perKmMax)
     const intercityFee = intInRange(input.intercity_delivery_fee, DELIVERY_LIMITS.intercityFeeMax)
-    if (base === 'invalid') return { error: `Prix de départ invalide (0 – ${DELIVERY_LIMITS.baseFeeMax.toLocaleString('fr-FR')} FCFA)` }
-    if (perKm === 'invalid') return { error: `Prix au km invalide (0 – ${DELIVERY_LIMITS.perKmMax.toLocaleString('fr-FR')} FCFA)` }
-    if (intercityFee === 'invalid') return { error: `Prix hors ville invalide (0 – ${DELIVERY_LIMITS.intercityFeeMax.toLocaleString('fr-FR')} FCFA)` }
+    if (base === 'invalid') return { error: `Prix de départ invalide (0 – ${formatNumber(DELIVERY_LIMITS.baseFeeMax)} FCFA)` }
+    if (perKm === 'invalid') return { error: `Prix au km invalide (0 – ${formatNumber(DELIVERY_LIMITS.perKmMax)} FCFA)` }
+    if (intercityFee === 'invalid') return { error: `Prix hors ville invalide (0 – ${formatNumber(DELIVERY_LIMITS.intercityFeeMax)} FCFA)` }
 
     if (option === 'per_km' && (base === null || perKm === null)) {
         return { error: 'Indiquez le prix de départ et le prix au km.' }

@@ -5,6 +5,7 @@ import { adminGetPlatformAnalytics, type PlatformAnalytics } from '@/app/actions
 import { adminGetBehaviorAnalytics, type BehaviorAnalytics } from '@/app/actions/behaviorAnalytics'
 import { SOURCE_LABELS, SOURCE_COLORS, type TrafficSource } from '@/lib/analytics'
 import { Loader2, Users, Eye, ShoppingCart, TrendingUp, MapPin, Globe, RefreshCw, Package, UserPlus, AlertTriangle, Store, CheckCheck, Smartphone, Monitor, MousePointerClick, MessageCircle } from 'lucide-react'
+import { formatNumber } from '@/lib/formatNumber'
 
 type Period = '1d' | '7d' | '30d' | 'all'
 
@@ -44,7 +45,7 @@ function BehaviorFunnel({ data }: { data: BehaviorAnalytics }) {
                 const pct = prev && prev > 0 ? Math.round((s.count / prev) * 100) : null
                 return (
                     <div key={s.label} className="flex-1 min-w-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-4 text-center">
-                        <p className="text-2xl font-black italic tracking-tighter" style={{ color: s.color }}>{s.count.toLocaleString('fr-FR')}</p>
+                        <p className="text-2xl font-black italic tracking-tighter" style={{ color: s.color }}>{formatNumber(s.count)}</p>
                         <p className="text-[9px] font-black uppercase text-slate-400 tracking-widest mt-1 leading-tight">{s.label}</p>
                         {pct !== null && <p className="text-[9px] font-bold mt-2 text-slate-400">{pct}% du précédent</p>}
                     </div>
@@ -63,7 +64,7 @@ function FunnelStep({ label, count, prev, color }: { label: string; count: numbe
     const drop = prev !== undefined && prev > 0 ? pct(count, prev) : null
     return (
         <div className="flex-1 min-w-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-4 text-center">
-            <p className="text-2xl font-black italic tracking-tighter" style={{ color }}>{count.toLocaleString('fr-FR')}</p>
+            <p className="text-2xl font-black italic tracking-tighter" style={{ color }}>{formatNumber(count)}</p>
             <p className="text-[9px] font-black uppercase text-slate-400 tracking-widest mt-1">{label}</p>
             {drop !== null && (
                 <p className="text-[9px] font-bold mt-2 text-slate-400">
@@ -160,12 +161,12 @@ export default function AdminAnalyticsPage() {
     useEffect(() => { load(period) }, [period, load])
 
     const kpis = data ? [
-        { label: 'Visiteurs uniques', value: data.uniqueVisitors.toLocaleString('fr-FR'), icon: Users, color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-900/20' },
-        { label: 'Vues boutiques', value: data.shopViews.toLocaleString('fr-FR'), icon: Eye, color: 'text-purple-500', bg: 'bg-purple-50 dark:bg-purple-900/20' },
-        { label: 'Vues produits', value: data.productViews.toLocaleString('fr-FR'), icon: Package, color: 'text-indigo-500', bg: 'bg-indigo-50 dark:bg-indigo-900/20' },
-        { label: 'Clics "Acheter"', value: data.checkoutStarts.toLocaleString('fr-FR'), icon: ShoppingCart, color: 'text-orange-500', bg: 'bg-orange-50 dark:bg-orange-900/20' },
-        { label: 'Commandes passées', value: data.ordersTotal.toLocaleString('fr-FR'), icon: TrendingUp, color: 'text-green-500', bg: 'bg-green-50 dark:bg-green-900/20' },
-        { label: 'Nouveaux inscrits', value: data.newUsers.toLocaleString('fr-FR'), icon: UserPlus, color: 'text-pink-500', bg: 'bg-pink-50 dark:bg-pink-900/20' },
+        { label: 'Visiteurs uniques', value: formatNumber(data.uniqueVisitors), icon: Users, color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-900/20' },
+        { label: 'Vues boutiques', value: formatNumber(data.shopViews), icon: Eye, color: 'text-purple-500', bg: 'bg-purple-50 dark:bg-purple-900/20' },
+        { label: 'Vues produits', value: formatNumber(data.productViews), icon: Package, color: 'text-indigo-500', bg: 'bg-indigo-50 dark:bg-indigo-900/20' },
+        { label: 'Clics "Acheter"', value: formatNumber(data.checkoutStarts), icon: ShoppingCart, color: 'text-orange-500', bg: 'bg-orange-50 dark:bg-orange-900/20' },
+        { label: 'Commandes passées', value: formatNumber(data.ordersTotal), icon: TrendingUp, color: 'text-green-500', bg: 'bg-green-50 dark:bg-green-900/20' },
+        { label: 'Nouveaux inscrits', value: formatNumber(data.newUsers), icon: UserPlus, color: 'text-pink-500', bg: 'bg-pink-50 dark:bg-pink-900/20' },
     ] : []
 
     return (
@@ -246,7 +247,7 @@ export default function AdminAnalyticsPage() {
                                 <div className="h-10 w-px bg-slate-100 dark:bg-slate-800 hidden sm:block" />
                                 <div>
                                     <p className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Commandes confirmées</p>
-                                    <p className="text-3xl font-black italic text-green-500">{data.ordersConfirmed.toLocaleString('fr-FR')}</p>
+                                    <p className="text-3xl font-black italic text-green-500">{formatNumber(data.ordersConfirmed)}</p>
                                     <p className="text-[10px] text-slate-400 mt-0.5">{pct(data.ordersConfirmed, data.ordersTotal)}% des commandes passées</p>
                                 </div>
                                 <div className="h-10 w-px bg-slate-100 dark:bg-slate-800 hidden sm:block" />
@@ -405,23 +406,23 @@ export default function AdminAnalyticsPage() {
                                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                                         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-4">
                                             <MousePointerClick size={14} className="text-purple-500 mb-2" />
-                                            <p className="text-2xl font-black italic text-purple-500">{behavior.funnelCounts.add_to_cart.toLocaleString('fr-FR')}</p>
+                                            <p className="text-2xl font-black italic text-purple-500">{formatNumber(behavior.funnelCounts.add_to_cart)}</p>
                                             <p className="text-[9px] font-black uppercase text-slate-400 tracking-widest mt-1">Ajouts panier</p>
                                         </div>
                                         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-4">
                                             <Store size={14} className="text-blue-500 mb-2" />
-                                            <p className="text-2xl font-black italic text-blue-500">{behavior.vendorSignupCompleted.toLocaleString('fr-FR')}</p>
+                                            <p className="text-2xl font-black italic text-blue-500">{formatNumber(behavior.vendorSignupCompleted)}</p>
                                             <p className="text-[9px] font-black uppercase text-slate-400 tracking-widest mt-1">Inscriptions vendeur</p>
                                             {behavior.vendorSignupStarted > 0 && <p className="text-[9px] text-slate-400 mt-0.5">{behavior.vendorSignupStarted} commencées</p>}
                                         </div>
                                         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-4">
                                             <MessageCircle size={14} className="text-green-500 mb-2" />
-                                            <p className="text-2xl font-black italic text-green-500">{behavior.whatsappClicks.toLocaleString('fr-FR')}</p>
+                                            <p className="text-2xl font-black italic text-green-500">{formatNumber(behavior.whatsappClicks)}</p>
                                             <p className="text-[9px] font-black uppercase text-slate-400 tracking-widest mt-1">Clics WhatsApp</p>
                                         </div>
                                         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-4">
                                             <AlertTriangle size={14} className="text-red-500 mb-2" />
-                                            <p className="text-2xl font-black italic text-red-500">{behavior.ordersFailedCount.toLocaleString('fr-FR')}</p>
+                                            <p className="text-2xl font-black italic text-red-500">{formatNumber(behavior.ordersFailedCount)}</p>
                                             <p className="text-[9px] font-black uppercase text-slate-400 tracking-widest mt-1">Commandes échouées</p>
                                         </div>
                                     </div>

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { CheckCircle, XCircle, Loader2, Clock, RefreshCw } from 'lucide-react'
 import { getVendorPendingPayments, vendorConfirmPayment } from '@/app/actions/vendorPayment'
 import { formatOrderNumber } from '@/lib/formatOrderNumber'
+import { formatNumber } from '@/lib/formatNumber'
 
 type Outcome = 'confirmed' | 'waiting_others' | 'rejected'
 
@@ -50,7 +51,7 @@ export default function VendorPaymentConfirmations({
         onDecision?.()
     }
 
-    const fmtAmount = (n: number) => n.toLocaleString('fr-FR') + ' FCFA'
+    const fmtAmount = (n: number) => formatNumber(n) + ' FCFA'
     const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 
     if (loading) {

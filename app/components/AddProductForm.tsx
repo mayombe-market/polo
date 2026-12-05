@@ -43,6 +43,7 @@ import {
     Camera, Ruler, Crop
 } from 'lucide-react'
 import { NETWORK_TIMEOUT_MS } from '@/lib/networkTimeouts'
+import { formatNumber } from '@/lib/formatNumber'
 
 /** Contexte minimal pour la validation (module-scope = pas de TDZ). */
 export type ProductFormValidationContext = {
@@ -1520,12 +1521,12 @@ export default function AddProductForm({
                             </div>
                             {!isRealEstate && price && parseInt(price) >= 100 && (
                                 <p className="text-[10px] text-green-600 font-bold mt-2">
-                                    Prix de vente : {parseInt(price).toLocaleString('fr-FR')} FCFA
+                                    Prix de vente : {formatNumber(parseInt(price))} FCFA
                                 </p>
                             )}
                             {isRealEstate && parseInt(price, 10) >= 100 && !rePriceOnRequest && (
                                 <p className="text-[10px] text-green-600 font-bold mt-2">
-                                    Prix de vente : {parseInt(price, 10).toLocaleString('fr-FR')} FCFA
+                                    Prix de vente : {formatNumber(parseInt(price, 10))} FCFA
                                 </p>
                             )}
                         </div>

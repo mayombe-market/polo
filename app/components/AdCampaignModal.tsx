@@ -14,6 +14,7 @@ import {
 } from '@/lib/adCampaignPricing'
 import { getAdminPaymentNumber } from '@/lib/adminPaymentConfig'
 import { getHeroSlotsByDay, submitVendorAdCampaignWithPayment } from '@/app/actions/vendorAdCampaigns'
+import { formatNumber } from '@/lib/formatNumber'
 
 const DURATIONS: AdDurationDays[] = [3, 7, 14, 30]
 
@@ -59,7 +60,7 @@ export default function AdCampaignModal({ productId, productName, productImages,
     const [calMonth, setCalMonth] = useState(today.getMonth())
     const [calYear, setCalYear] = useState(today.getFullYear())
 
-    const fmt = (n: number) => n.toLocaleString('fr-FR')
+    const fmt = (n: number) => formatNumber(n)
     const price = placement && duration ? (placement === 'hero' ? HERO_PRICES_FCFA[duration] : TILE_PRICES_FCFA[duration]) : 0
     const momoNumber = getAdminPaymentNumber(null, payMethod)
 

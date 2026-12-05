@@ -6,8 +6,9 @@ import StarRating from '@/app/components/StarRating'
 import { confirmReception, submitRating } from '@/app/actions/ratings'
 import { toast } from 'sonner'
 import { RATING_CATEGORIES as CATEGORIES } from '@/lib/ratingCategories'
+import { formatNumber } from '@/lib/formatNumber'
 
-const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n)
+const fmt = (n: number) => formatNumber(n)
 
 interface TripleRatingModalProps {
     order: any

@@ -3,6 +3,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
+import { formatNumber } from '@/lib/formatNumber'
 
 function svc() {
     return createClient(
@@ -110,7 +111,7 @@ export async function searchUsersForPromotion(query: string) {
     return { users: data || [] }
 }
 
-const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n)
+const fmt = (n: number) => formatNumber(n)
 
 // ─── Utilitaires dates ───────────────────────────────────
 function startOfMonth(d = new Date()) {

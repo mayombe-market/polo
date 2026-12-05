@@ -8,6 +8,7 @@ import DeliveryCodeBadge from '@/app/components/DeliveryCodeBadge'
 import { getAdminPaymentNumber } from '@/lib/adminPaymentConfig'
 import { buyerUpdatePendingTransactionId } from '@/app/actions/orders'
 import { toast } from 'sonner'
+import { formatNumber } from '@/lib/formatNumber'
 
 const WA_NUMBER = '242064488244'
 const CALL_NUMBER = '+242 06 448 82 44'
@@ -38,7 +39,7 @@ export function OrderCard({ order }: { order: any }) {
     const pm = order.payment_method === 'airtel_money' ? 'airtel_money' : 'mobile_money'
     const momoNumber = getAdminPaymentNumber(null, pm)
     const methodLabel = pm === 'airtel_money' ? 'Airtel Money' : 'MTN MoMo'
-    const amount = order.total_amount?.toLocaleString('fr-FR') ?? '...'
+    const amount = formatNumber(order.total_amount) ?? '...'
     const orderNum = formatOrderNumber(order)
 
     const txDigits = txCode.replace(/\D/g, '')
@@ -93,7 +94,7 @@ export function OrderCard({ order }: { order: any }) {
                         </span>
                     </div>
                     <h3 className="font-black italic uppercase text-2xl tracking-tighter mt-1">
-                        {order.total_amount.toLocaleString('fr-FR')} <small className="text-[10px] tracking-normal">FCFA</small>
+                        {formatNumber(order.total_amount)} <small className="text-[10px] tracking-normal">FCFA</small>
                     </h3>
                     {order.tracking_number && (
                         <div className="flex items-center gap-2 mt-2">

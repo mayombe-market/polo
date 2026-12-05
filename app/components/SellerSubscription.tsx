@@ -4,8 +4,9 @@ import { useState, useEffect } from "react"
 import { createSubscriptionOrder } from '@/app/actions/orders'
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
 import { SYSTEM_FONT_STACK } from '@/lib/systemFontStack'
+import { formatNumber } from '@/lib/formatNumber'
 
-const fmt = (n: number) => new Intl.NumberFormat("fr-FR").format(n)
+const fmt = (n: number) => formatNumber(n)
 
 // ═══════════════════════════════════════
 // PLANS DATA

@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/formatNumber'
 /**
  * Métadonnées « annonce immobilière » stockées dans `products.listing_extras` (jsonb).
  * La catégorie produit reste `Immobilier` ; le détail métier est versionné ici.
@@ -114,5 +115,5 @@ export function formatRealEstatePriceLabel(
     if (extras?.priceOnRequest) return 'Prix sur demande'
     if (extras?.priceNegotiable && (!priceFcfa || priceFcfa < 100)) return 'Prix à négocier'
     if (!priceFcfa || priceFcfa < 100) return 'Prix sur demande'
-    return `${new Intl.NumberFormat('fr-FR').format(priceFcfa)} FCFA`
+    return `${formatNumber(priceFcfa)} FCFA`
 }

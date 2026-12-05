@@ -2,6 +2,7 @@ import { getGuestOrder } from '@/app/actions/guestOrders'
 import Link from 'next/link'
 import { CheckCircle2, Clock, Truck, Package, XCircle, ArrowLeft, ShoppingBag } from 'lucide-react'
 import type { Metadata } from 'next'
+import { formatNumber } from '@/lib/formatNumber'
 
 export const metadata: Metadata = { title: 'Suivi de commande — Mayombe Market' }
 
@@ -130,14 +131,14 @@ export default async function GuestOrderTrackingPage({ params }: { params: Promi
                                 )}
                                 <div className="flex-1 min-w-0">
                                     <p className="text-sm font-bold text-stone-800 truncate">{item.name}</p>
-                                    <p className="text-xs text-stone-400">×{item.quantity} · {(item.price * item.quantity).toLocaleString('fr-FR')} F</p>
+                                    <p className="text-xs text-stone-400">×{item.quantity} · {formatNumber(item.price * item.quantity)} F</p>
                                 </div>
                             </div>
                         ))}
                     </div>
                     <div className="mt-4 pt-3 border-t border-stone-100 flex items-center justify-between">
                         <span className="text-sm font-bold text-stone-700">Total</span>
-                        <span className="text-base font-black text-amber-700">{order.total_amount?.toLocaleString('fr-FR')} FCFA</span>
+                        <span className="text-base font-black text-amber-700">{formatNumber(order.total_amount)} FCFA</span>
                     </div>
                 </div>
 

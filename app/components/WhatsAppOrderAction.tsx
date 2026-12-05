@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import AuthModal from './AuthModal'
+import { formatNumber } from '@/lib/formatNumber'
 
 interface WhatsAppOrderActionProps {
     product: any
@@ -28,7 +29,7 @@ function WhatsAppOrderAction({ product, shop, user }: WhatsAppOrderActionProps) 
     }
 
     const openWhatsApp = (neighborhood: string) => {
-        const message = `Bonjour, je suis intéressé par votre produit *${product.name}* affiché à *${product.price.toLocaleString('fr-FR')} FCFA* sur Mayombe Market. Je suis situé(e) à ${city} - ${neighborhood}. Pouvez-vous me donner plus d'informations ?`
+        const message = `Bonjour, je suis intéressé par votre produit *${product.name}* affiché à *${formatNumber(product.price)} FCFA* sur Mayombe Market. Je suis situé(e) à ${city} - ${neighborhood}. Pouvez-vous me donner plus d'informations ?`
         const phone = (shop?.whatsapp_number || shop?.phone || '').replace(/[\s+]/g, '')
         window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank')
         setShowLocation(false)

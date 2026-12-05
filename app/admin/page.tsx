@@ -13,6 +13,7 @@ import {
 import { formatOrderNumber } from '@/lib/formatOrderNumber'
 import { formatAdminDateTime } from '@/lib/formatDateTime'
 import { adminGetEnrichedStats, adminGetTopProducts } from '@/app/actions/admin'
+import { formatNumber } from '@/lib/formatNumber'
 
 const supabase = getSupabaseBrowserClient()
 
@@ -175,7 +176,7 @@ export default function AdminDashboard() {
                     </div>
                     <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-100 dark:border-slate-800">
                         <div className="text-green-500 mb-2"><DollarSign size={18} /></div>
-                        <p className="text-2xl font-black italic tracking-tighter">{stats.revenueToday.toLocaleString('fr-FR')} <span className="text-sm">F</span></p>
+                        <p className="text-2xl font-black italic tracking-tighter">{formatNumber(stats.revenueToday)} <span className="text-sm">F</span></p>
                         <p className="text-[9px] font-black uppercase text-slate-400 tracking-widest mt-1">CA aujourd&apos;hui</p>
                     </div>
                     <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-amber-200 dark:border-amber-800/30 bg-amber-50/50 dark:bg-amber-900/5">
@@ -308,7 +309,7 @@ export default function AdminDashboard() {
                                     </div>
                                     <div className="text-right flex-shrink-0">
                                         <p className="text-xs font-black dark:text-white">
-                                            {(order.total_amount || 0).toLocaleString('fr-FR')} F
+                                            {formatNumber(order.total_amount || 0)} F
                                         </p>
                                         <p className="text-[10px] text-slate-400">
                                             {formatAdminDateTime(order.created_at)}
@@ -388,10 +389,10 @@ export default function AdminDashboard() {
                                     {/* Stats */}
                                     <div className="text-right flex-shrink-0">
                                         <p className="text-xs font-black dark:text-white">
-                                            {p.quantite.toLocaleString('fr-FR')} <span className="text-[10px] font-normal text-slate-400">ventes</span>
+                                            {formatNumber(p.quantite)} <span className="text-[10px] font-normal text-slate-400">ventes</span>
                                         </p>
                                         <p className="text-[10px] text-green-600 dark:text-green-400 font-bold">
-                                            {p.ca.toLocaleString('fr-FR')} F
+                                            {formatNumber(p.ca)} F
                                         </p>
                                     </div>
                                 </div>

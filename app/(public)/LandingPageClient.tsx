@@ -13,6 +13,8 @@ import dynamic from 'next/dynamic'
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
 import MayombeLogo from '@/app/components/MayombeLogo'
 import { FEATURES } from '@/lib/featureFlags'
+import { formatNumber } from '@/lib/formatNumber'
+import { applyDarkMode } from '@/lib/theme'
 
 const AuthModal = dynamic(() => import('@/app/components/AuthModal'), { ssr: false })
 const supabase = getSupabaseBrowserClient()
@@ -98,7 +100,7 @@ function isNewProduct(created_at?: string) {
 }
 function formatPrice(price: number, isImmobilier = false) {
     if (isImmobilier && (!price || price === 0)) return 'Prix sur demande'
-    return `${(price || 0).toLocaleString('fr-FR')} F`
+    return `${formatNumber(price || 0)} F`
 }
 
 /* ─── Search Bar ──────────────────────────────────────────────────────────── */
@@ -483,8 +485,7 @@ export default function LandingPageClient({ marketplaceProducts, immobilierProdu
     const toggleDark = () => {
         const next = !isDark
         setIsDark(next)
-        document.documentElement.classList.toggle('dark', next)
-        localStorage.setItem('darkMode', String(next))
+        applyDarkMode(next)
     }
 
     return (

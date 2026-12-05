@@ -12,6 +12,7 @@ import { priceForCampaign, type AdPlacement, type AdDurationDays, isDurationDays
 import VendorAdPaymentModal from './VendorAdPaymentModal'
 import { toast } from 'sonner'
 import { Loader2, Megaphone, ArrowLeft, Info } from 'lucide-react'
+import { formatNumber } from '@/lib/formatNumber'
 
 type CampaignRow = {
     id: string
@@ -141,8 +142,8 @@ export default function VendorAdCampaignsClient({
                 </h1>
             </div>
             <p className="text-sm text-slate-500 mb-10">
-                Tarifs indicatifs : hero {Object.entries(HERO_PRICES_FCFA).map(([d, p]) => `${d}j ${p.toLocaleString('fr-FR')} F`).join(' · ')} — tuile{' '}
-                {Object.entries(TILE_PRICES_FCFA).map(([d, p]) => `${d}j ${p.toLocaleString('fr-FR')} F`).join(' · ')}. Vous payez d&apos;abord, puis l&apos;équipe valide
+                Tarifs indicatifs : hero {Object.entries(HERO_PRICES_FCFA).map(([d, p]) => `${d}j ${formatNumber(p)} F`).join(' · ')} — tuile{' '}
+                {Object.entries(TILE_PRICES_FCFA).map(([d, p]) => `${d}j ${formatNumber(p)} F`).join(' · ')}. Vous payez d&apos;abord, puis l&apos;équipe valide
                 et fixe les dates de diffusion.
             </p>
 
@@ -237,7 +238,7 @@ export default function VendorAdCampaignsClient({
                             <div className="bg-slate-50 dark:bg-slate-800 rounded-xl p-4 flex items-center justify-between">
                                 <div>
                                     <p className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Total</p>
-                                    <p className="text-xl font-black italic text-orange-500">{draftPrice.toLocaleString('fr-FR')} FCFA</p>
+                                    <p className="text-xl font-black italic text-orange-500">{formatNumber(draftPrice)} FCFA</p>
                                 </div>
                                 <p className="text-[10px] font-bold text-slate-400 text-right">
                                     {draft.placement === 'hero' ? 'Grande bannière' : 'Tuile produit'}<br />
@@ -255,7 +256,7 @@ export default function VendorAdCampaignsClient({
                                 onClick={handleCreateCampaign}
                                 className="w-full py-4 rounded-2xl font-black uppercase italic text-sm bg-orange-500 text-white shadow-lg shadow-orange-500/20 hover:bg-orange-600 active:scale-[0.98] transition-all disabled:opacity-50"
                             >
-                                {creating ? <span className="inline-flex items-center gap-2"><Loader2 size={16} className="animate-spin" />Création…</span> : `Créer & payer ${draftPrice.toLocaleString('fr-FR')} FCFA →`}
+                                {creating ? <span className="inline-flex items-center gap-2"><Loader2 size={16} className="animate-spin" />Création…</span> : `Créer & payer ${formatNumber(draftPrice)} FCFA →`}
                             </button>
                         </div>
                     )}
@@ -302,7 +303,7 @@ export default function VendorAdCampaignsClient({
                                     </span>
                                     <span className="text-[10px] text-slate-400">
                                         {c.placement === 'hero' ? 'Hero' : 'Tuile'} · {c.duration_days} j ·{' '}
-                                        {c.price_fcfa?.toLocaleString('fr-FR')} F
+                                        {formatNumber(c.price_fcfa)} F
                                     </span>
                                 </div>
                                 <p className="text-sm font-bold truncate text-slate-900 dark:text-white">{c.title || 'Sans titre'}</p>

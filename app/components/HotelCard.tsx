@@ -5,6 +5,7 @@ import { Heart, MapPin, Star, Users } from 'lucide-react'
 import CloudinaryImage from '@/app/components/CloudinaryImage'
 import { parseHotelExtras, formatHotelPriceLabel, getRoomTypeLabel, getAmenityEmoji, HOTEL_AMENITIES } from '@/lib/hotelListing'
 import { getHotelBadgeLabel } from '@/lib/hotelPlans'
+import { formatNumber } from '@/lib/formatNumber'
 
 type Props = { product: any }
 
@@ -136,7 +137,7 @@ export default function HotelCard({ product }: Props) {
                             ) : (
                                 <div>
                                     <span className="text-base font-black text-amber-600 dark:text-amber-400">
-                                        {new Intl.NumberFormat('fr-FR').format(extras?.pricePerNight ?? 0)}
+                                        {formatNumber(extras?.pricePerNight ?? 0)}
                                     </span>
                                     <span className="text-[10px] text-slate-400 font-semibold ml-1">FCFA / nuit</span>
                                 </div>

@@ -11,6 +11,7 @@ import { deleteProduct } from '@/app/actions/orders'
 import { exportCSV, csvFilename } from '@/lib/exportCSV'
 import { withTimeout } from '@/lib/supabase-utils'
 import { formatAdminDateTime } from '@/lib/formatDateTime'
+import { formatNumber } from '@/lib/formatNumber'
 
 const supabase = getSupabaseBrowserClient()
 
@@ -266,7 +267,7 @@ export default function AdminProducts() {
                                         </td>
                                         <td className="p-4">
                                             <p className="font-bold text-sm dark:text-white truncate max-w-[200px]">{p.name}</p>
-                                            <p className="text-orange-500 font-bold text-xs">{(p.price || 0).toLocaleString('fr-FR')} F</p>
+                                            <p className="text-orange-500 font-bold text-xs">{formatNumber(p.price || 0)} F</p>
                                         </td>
                                         <td className="p-4 hidden md:table-cell">
                                             <span className="text-xs text-slate-500">{p.category || '—'}</span>

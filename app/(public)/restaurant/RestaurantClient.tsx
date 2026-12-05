@@ -8,6 +8,7 @@ import {
   Utensils, Truck, CreditCard, Zap, Phone,
   Star, Clock, Flame,
 } from 'lucide-react'
+import { formatNumber } from '@/lib/formatNumber'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -105,7 +106,7 @@ const FILTER_KEYWORDS: Record<string, string[]> = {
 
 function formatPrice(price: number): string {
   if (!price || price === 0) return 'Prix sur demande'
-  return price.toLocaleString('fr-FR') + ' FCFA'
+  return formatNumber(price) + ' FCFA'
 }
 
 function isNew(created_at: string): boolean {

@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { LOGO_MARK_DATA_URL } from '@/lib/logoDataUrl'
+import { formatNumber } from '@/lib/formatNumber'
 
 /** Libellé article pour le PDF : nom + taille / couleur si présents dans l’item commande. */
 function formatInvoiceArticleCell(item: any): string {
@@ -15,7 +16,7 @@ function formatInvoiceArticleCell(item: any): string {
 export const generateInvoice = (order: any) => {
     try {
         const doc = new jsPDF()
-        const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n)
+        const fmt = (n: number) => formatNumber(n)
         const pageW = doc.internal.pageSize.getWidth()
 
         // ── Header band ──

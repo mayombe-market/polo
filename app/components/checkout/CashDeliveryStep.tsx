@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { digitsOnly, isExactly10Digits, EXACTLY_10_DIGITS_MESSAGE } from '@/lib/phonePaymentValidation'
+import { formatNumber } from '@/lib/formatNumber'
 
 const FIELDS = [
     { key: 'name', label: 'Nom complet', placeholder: 'Ex: Jean Makaya', icon: '👤', type: 'text' as const },
@@ -75,7 +76,7 @@ export default function CashDeliveryStep({ total, onConfirm, onBack, loading, se
                     <span className="text-base flex-shrink-0">💵</span>
                     <div>
                         <p className="text-green-600 dark:text-green-400 font-black text-xs uppercase italic mb-0.5">Montant à préparer</p>
-                        <p className="text-green-700 dark:text-green-300 text-xl font-black italic">{total.toLocaleString('fr-FR')} FCFA</p>
+                        <p className="text-green-700 dark:text-green-300 text-xl font-black italic">{formatNumber(total)} FCFA</p>
                         <p className="text-green-500/70 text-[10px] font-bold mt-1">
                             Le livreur vous contactera 30 min avant
                         </p>

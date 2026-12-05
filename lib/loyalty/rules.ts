@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/formatNumber'
 /**
  * Règles métier du programme de fidélité Mayombe Market.
  *
@@ -70,7 +71,7 @@ export function maxUsableOnOrder(balanceAvailable: number, orderTotal: number): 
 /** Formate un montant FCFA pour affichage ("1 250 FCFA"). */
 export function formatFcfa(amount: number): string {
     if (!Number.isFinite(amount)) return '0 FCFA'
-    return `${Math.round(amount).toLocaleString('fr-FR').replace(/\u202f/g, ' ')} FCFA`
+    return `${formatNumber(Math.round(amount)).replace(/\u202f/g, ' ')} FCFA`
 }
 
 /**

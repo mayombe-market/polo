@@ -1,6 +1,7 @@
 'use client'
 
 import { DELIVERY_FEES } from '@/lib/checkoutSchema'
+import { formatNumber } from '@/lib/formatNumber'
 
 interface DeliveryModeStepProps {
     onSelect: (mode: 'standard' | 'express') => void
@@ -77,7 +78,7 @@ export default function DeliveryModeStep({ onSelect, onBack }: DeliveryModeStepP
                             </div>
                             <div className="text-right flex-shrink-0">
                                 <p className={`font-black italic text-sm ${m.priceClass}`}>
-                                    {m.price.toLocaleString('fr-FR')} F
+                                    {formatNumber(m.price)} F
                                 </p>
                             </div>
                         </div>

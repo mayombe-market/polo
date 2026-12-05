@@ -17,6 +17,7 @@ import {
     vendorCityZoneCardClass,
     type AdminZoneScope,
 } from '@/lib/adminZone'
+import { formatNumber } from '@/lib/formatNumber'
 
 export default function AdminVendorCampaignsPanel() {
     const [rows, setRows] = useState<any[]>([])
@@ -241,7 +242,7 @@ export default function AdminVendorCampaignsPanel() {
                                     {statusBadge(c.status)}
                                     <span className="text-[10px] font-bold uppercase text-slate-400">
                                         {c.placement === 'hero' ? 'Hero' : 'Tuile'} · {c.duration_days} j ·{' '}
-                                        {c.price_fcfa != null ? `${Number(c.price_fcfa).toLocaleString('fr-FR')} FCFA` : '—'}
+                                        {c.price_fcfa != null ? `${formatNumber(Number(c.price_fcfa))} FCFA` : '—'}
                                     </span>
                                 </div>
                                 <p className="font-black text-slate-900 dark:text-white">{c.title || 'Sans titre'}</p>

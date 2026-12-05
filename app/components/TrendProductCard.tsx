@@ -7,6 +7,7 @@ import { catalogImageUrl } from '@/lib/heroImageUrl'
 import { isPromoActive, getPromoPrice } from '@/lib/promo'
 import { normalizeProductImageUrl } from '@/lib/resolveProductImageUrl'
 import type { ProductCardProduct } from '@/app/components/ProductCard'
+import { formatNumber } from '@/lib/formatNumber'
 
 const PLACEHOLDER_IMG = '/placeholder-image.svg'
 
@@ -69,7 +70,7 @@ export default function TrendProductCard({ product, aboveFold = false }: TrendPr
     const displayName = product.name?.trim() || 'Produit'
     const views = typeof product.views_count === 'number' && Number.isFinite(product.views_count) ? product.views_count : 0
     const socialLabel =
-        views > 0 ? `${views.toLocaleString('fr-FR')} vues` : 'Nouveau sur Mayombe'
+        views > 0 ? `${formatNumber(views)} vues` : 'Nouveau sur Mayombe'
 
     return (
         <Link
@@ -109,17 +110,17 @@ export default function TrendProductCard({ product, aboveFold = false }: TrendPr
                     {hasPromo ? (
                         <div className="space-y-0.5">
                             <p className="text-[11px] text-neutral-500">
-                                <span className="line-through">{basePrice.toLocaleString('fr-FR')} FCFA</span>
+                                <span className="line-through">{formatNumber(basePrice)} FCFA</span>
                                 <span className="ml-1.5 text-neutral-400">Prix indicatif</span>
                             </p>
                             <p className="text-xl font-bold tabular-nums text-red-600 dark:text-red-500">
-                                {promoPrice.toLocaleString('fr-FR')}{' '}
+                                {formatNumber(promoPrice)}{' '}
                                 <span className="text-sm font-bold">FCFA</span>
                             </p>
                         </div>
                     ) : (
                         <p className="text-xl font-bold tabular-nums text-red-600 dark:text-red-500">
-                            {basePrice.toLocaleString('fr-FR')}{' '}
+                            {formatNumber(basePrice)}{' '}
                             <span className="text-sm font-bold">FCFA</span>
                         </p>
                     )}

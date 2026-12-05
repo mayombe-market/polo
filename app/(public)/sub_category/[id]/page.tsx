@@ -4,6 +4,7 @@ import CloudinaryImage from '@/app/components/CloudinaryImage'
 import { getExpiredSellerIds, getSuspendedSellerIds, excludeExpiredSellers } from '@/lib/filterActiveProducts'
 import { isPromoActive, getPromoPrice } from '@/lib/promo'
 import { excludeHiddenCategories } from '@/lib/hiddenCategories'
+import { formatNumber } from '@/lib/formatNumber'
 
 /** Voir `app/(public)/page.tsx` — pas d’ISR sur le catalogue pour éviter images incohérentes. */
 export const dynamic = 'force-dynamic'
@@ -77,11 +78,11 @@ export default async function SubCategoryPage({ params }: { params: { id: string
                                     </h3>
                                     {hasPromo ? (
                                         <div className="mt-1">
-                                            <p className="text-slate-400 text-xs line-through">{product.price?.toLocaleString('fr-FR')} F</p>
-                                            <p className="text-red-600 font-black text-lg">{promoPrice.toLocaleString('fr-FR')} FCFA</p>
+                                            <p className="text-slate-400 text-xs line-through">{formatNumber(product.price)} F</p>
+                                            <p className="text-red-600 font-black text-lg">{formatNumber(promoPrice)} FCFA</p>
                                         </div>
                                     ) : (
-                                        <p className="text-red-600 font-black mt-1 text-lg">{product.price?.toLocaleString('fr-FR')} FCFA</p>
+                                        <p className="text-red-600 font-black mt-1 text-lg">{formatNumber(product.price)} FCFA</p>
                                     )}
 
                                     <div className="w-full mt-4 bg-slate-900 dark:bg-green-600 text-white py-2.5 rounded-xl text-sm text-center font-bold hover:opacity-90 transition-opacity">

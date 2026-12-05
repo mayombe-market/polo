@@ -7,6 +7,7 @@ import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
 import { getAdminPaymentNumber } from '@/lib/adminPaymentConfig'
 import { declareVendorAdPayment, type VendorAdPaymentMethod } from '@/app/actions/vendorAdCampaigns'
 import { profileCityToCheckoutDisplay, normalizeToServiceCityCode } from '@/lib/deliveryLocation'
+import { formatNumber } from '@/lib/formatNumber'
 
 type Step = 'method' | 'phone' | 'requesting' | 'transfer' | 'waiting' | 'confirm' | 'failed' | 'timeout'
 
@@ -283,7 +284,7 @@ export default function VendorAdPaymentModal({
                 </div>
 
                 <div className="text-center mb-4">
-                    <span className="text-3xl font-black italic text-orange-500">{priceFcfa.toLocaleString('fr-FR')}</span>
+                    <span className="text-3xl font-black italic text-orange-500">{formatNumber(priceFcfa)}</span>
                     <span className="text-[10px] font-black uppercase ml-1 text-slate-400">FCFA</span>
                 </div>
 
@@ -353,7 +354,7 @@ export default function VendorAdPaymentModal({
                         </div>
                         <h2 className="text-xl font-black uppercase italic tracking-tighter text-slate-900 dark:text-white mb-2">En attente MTN…</h2>
                         <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Confirmez le paiement sur votre téléphone MTN</p>
-                        <p className="text-xs font-bold text-orange-500 mt-3">{priceFcfa.toLocaleString('fr-FR')} FCFA</p>
+                        <p className="text-xs font-bold text-orange-500 mt-3">{formatNumber(priceFcfa)} FCFA</p>
                     </div>
                 )}
 
@@ -379,7 +380,7 @@ export default function VendorAdPaymentModal({
                         </div>
                         <div className="bg-slate-50 dark:bg-slate-800 rounded-2xl p-5 text-center mb-5 border border-slate-200 dark:border-slate-700">
                             <p className="text-[9px] font-black uppercase text-slate-400 tracking-[0.2em] mb-1">Montant</p>
-                            <p className="text-2xl font-black italic text-orange-500">{priceFcfa.toLocaleString('fr-FR')} FCFA</p>
+                            <p className="text-2xl font-black italic text-orange-500">{formatNumber(priceFcfa)} FCFA</p>
                         </div>
                         <div className={`rounded-2xl p-1 border-2 mb-1 transition-colors ${phoneError ? 'border-red-500/60' : 'border-slate-200 dark:border-slate-700 focus-within:border-orange-500/40'}`}>
                             <input
@@ -401,7 +402,7 @@ export default function VendorAdPaymentModal({
                             </div>
                         )}
                         <button type="button" onClick={handleMtnRequest} disabled={phone.replace(/\D/g, '').length < 6} className={`w-full mt-3 py-4 rounded-2xl font-black uppercase italic text-sm transition-all ${phone.replace(/\D/g, '').length >= 6 ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/20 active:scale-[0.98]' : 'bg-slate-200 dark:bg-slate-700 text-slate-400 cursor-not-allowed'}`}>
-                            Payer {priceFcfa.toLocaleString('fr-FR')} FCFA →
+                            Payer {formatNumber(priceFcfa)} FCFA →
                         </button>
                         <button type="button" onClick={() => { setStep('method'); setPhone(''); setPhoneError(''); setServerError('') }} className="w-full mt-3 py-3 rounded-xl text-sm font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">← Retour</button>
                     </div>
@@ -436,7 +437,7 @@ export default function VendorAdPaymentModal({
                             <p className="text-[9px] font-black uppercase text-slate-400 tracking-[0.2em] mb-1">
                                 Montant à envoyer
                             </p>
-                            <p className="text-2xl font-black italic text-orange-500">{priceFcfa.toLocaleString('fr-FR')} FCFA</p>
+                            <p className="text-2xl font-black italic text-orange-500">{formatNumber(priceFcfa)} FCFA</p>
                         </div>
 
                         <div className="bg-orange-50 dark:bg-orange-500/5 border border-orange-200 dark:border-orange-500/15 rounded-xl p-4 mb-5 flex gap-3">
@@ -550,7 +551,7 @@ export default function VendorAdPaymentModal({
                             <p className="text-[9px] font-black uppercase text-slate-400">Campagne</p>
                             <p className="text-sm font-bold text-slate-900 dark:text-white">{campaignTitle || 'Sans titre'}</p>
                             <p className="text-[9px] font-black uppercase text-slate-400 pt-2">Montant</p>
-                            <p className="text-lg font-black italic text-orange-500">{priceFcfa.toLocaleString('fr-FR')} FCFA</p>
+                            <p className="text-lg font-black italic text-orange-500">{formatNumber(priceFcfa)} FCFA</p>
                             <p className="text-[9px] font-black uppercase text-slate-400 pt-2">ID transaction</p>
                             <p className="text-xl font-mono font-black tracking-wider text-slate-800 dark:text-slate-100">
                                 {digits}

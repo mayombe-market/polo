@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react'
 import { getSubscriptionRevenue } from '@/app/actions/comptable'
 import { Loader2, RefreshCw, CreditCard } from 'lucide-react'
 import { formatAdminDateTime } from '@/lib/formatDateTime'
+import { formatNumber } from '@/lib/formatNumber'
 
-const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n)
+const fmt = (n: number) => formatNumber(n)
 
 const PLAN_LABELS: Record<string, string> = {
     starter: '🛍 Starter', pro: '🛍 Pro', premium: '🛍 Premium',

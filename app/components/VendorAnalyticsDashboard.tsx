@@ -9,8 +9,9 @@ import { getVendorAnalytics, VendorAnalyticsResult } from '@/app/actions/analyti
 import { SOURCE_LABELS, SOURCE_COLORS, TrafficSource } from '@/lib/analytics'
 import ShareLinksPanel from '@/app/components/ShareLinksPanel'
 import Image from 'next/image'
+import { formatNumber } from '@/lib/formatNumber'
 
-const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(Math.round(n))
+const fmt = (n: number) => formatNumber(Math.round(n))
 const fmtPct = (s: string | number) => `${s}%`
 
 type Period = 'today' | '7d' | '30d' | '90d' | 'custom'
@@ -282,7 +283,7 @@ export default function VendorAnalyticsDashboard({
 
 function RevenueChart({ months }: { months: Array<{ month: string; revenue: number }> }) {
     const max = Math.max(...months.map(m => m.revenue), 1)
-    const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(Math.round(n))
+    const fmt = (n: number) => formatNumber(Math.round(n))
     return (
         <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 p-5">
             <h3 className="font-black uppercase text-xs dark:text-white mb-4 flex items-center gap-2">
@@ -383,7 +384,7 @@ function ProductsTab({
     topProducts: VendorAnalyticsResult['topProducts']
     topSoldProducts: VendorAnalyticsResult['topSoldProducts']
 }) {
-    const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n)
+    const fmt = (n: number) => formatNumber(n)
 
     return (
         <div className="space-y-5">

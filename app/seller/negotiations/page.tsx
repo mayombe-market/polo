@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { safeGetUser } from '@/lib/supabase-utils'
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
+import { formatNumber } from '@/lib/formatNumber'
 
 export default function SellerNegotiations() {
     const [negotiations, setNegotiations] = useState<any[]>([])
@@ -50,8 +51,8 @@ export default function SellerNegotiations() {
                             <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Produit</span>
                             <p className="font-bold text-lg leading-tight">{n.products?.name || "Produit supprimé"}</p>
                             <div className="flex gap-4 mt-2 items-center">
-                                <p className="text-sm line-through text-slate-300 font-bold">{n.initial_price?.toLocaleString('fr-FR')} FCFA</p>
-                                <p className="text-lg font-black text-orange-500">{n.proposed_price?.toLocaleString('fr-FR')} FCFA</p>
+                                <p className="text-sm line-through text-slate-300 font-bold">{formatNumber(n.initial_price)} FCFA</p>
+                                <p className="text-lg font-black text-orange-500">{formatNumber(n.proposed_price)} FCFA</p>
                             </div>
                         </div>
 

@@ -41,8 +41,9 @@ import RealEstateListingDetails from '@/app/components/RealEstateListingDetails'
 import ProductDetailSkeleton from '@/app/components/skeletons/ProductDetailSkeleton'
 import ReviewForm from '@/app/components/ReviewForm'
 import { isHiddenCategory } from '@/lib/hiddenCategories'
+import { formatNumber } from '@/lib/formatNumber'
 
-const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n)
+const fmt = (n: number) => formatNumber(n)
 
 /** États de chargement explicites — jamais d’UI « produit » tant que `ready` n’est pas atteint. */
 type LoadPhase = 'loading' | 'ready' | 'not_found' | 'error'
@@ -912,7 +913,7 @@ export default function ProductDetailPage() {
                                 <>
                                     {reviews.length > 0 && <span className="text-slate-300 dark:text-slate-600 text-[8px]">●</span>}
                                     <span className="text-slate-500 dark:text-slate-400 text-[11px] font-semibold">
-                                        {new Intl.NumberFormat('fr-FR').format(product.confirmed_sales_count)} ventes
+                                        {formatNumber(product.confirmed_sales_count)} ventes
                                     </span>
                                 </>
                             )}

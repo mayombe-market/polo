@@ -7,6 +7,7 @@ import {
     ShieldCheck, MapPin, Cake, Search, Clock, ChevronRight, Sparkles, Bike, ArrowLeft,
 } from 'lucide-react'
 import type { PatisserieSeller } from './page'
+import { formatNumber } from '@/lib/formatNumber'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -31,7 +32,7 @@ function getCoverImage(s: PatisserieSeller): string | null {
 }
 
 function formatPrice(p: number): string {
-    return p.toLocaleString('fr-FR') + ' FCFA'
+    return formatNumber(p) + ' FCFA'
 }
 
 const PRODUCT_KEYWORDS: Record<string, string[]> = {

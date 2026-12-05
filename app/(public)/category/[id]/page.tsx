@@ -9,6 +9,7 @@ import { sanitizePageTitleSegment } from '@/lib/sanitizeUserDisplay'
 import { getExpiredSellerIds, getSuspendedSellerIds, excludeExpiredSellers } from '@/lib/filterActiveProducts'
 import { isPromoActive, getPromoPrice } from '@/lib/promo'
 import { excludeHiddenCategories } from '@/lib/hiddenCategories'
+import { formatNumber } from '@/lib/formatNumber'
 
 /** Voir `app/(public)/page.tsx` — pas d’ISR sur le catalogue pour éviter images incohérentes. */
 export const dynamic = 'force-dynamic'
@@ -335,11 +336,11 @@ export default async function CategoryPage(props: any) {
                                         <h3 className="font-bold truncate text-sm text-slate-800 dark:text-slate-100 mb-2">{p.name}</h3>
                                         {hasPromo ? (
                                             <div>
-                                                <p className="text-slate-400 text-xs line-through">{p.price?.toLocaleString('fr-FR')} F</p>
-                                                <p className="text-red-600 font-black text-lg">{promoPrice.toLocaleString('fr-FR')} FCFA</p>
+                                                <p className="text-slate-400 text-xs line-through">{formatNumber(p.price)} F</p>
+                                                <p className="text-red-600 font-black text-lg">{formatNumber(promoPrice)} FCFA</p>
                                             </div>
                                         ) : (
-                                            <p className="text-red-600 font-black text-lg">{p.price?.toLocaleString('fr-FR')} FCFA</p>
+                                            <p className="text-red-600 font-black text-lg">{formatNumber(p.price)} FCFA</p>
                                         )}
                                     </div>
                                 </Link>

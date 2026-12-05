@@ -2,6 +2,7 @@
 
 import { AlertTriangle } from 'lucide-react'
 import { DELIVERY_FEE_INTER_URBAN } from '@/lib/checkoutSchema'
+import { formatNumber } from '@/lib/formatNumber'
 
 type Props = {
     open: boolean
@@ -19,7 +20,7 @@ export default function InterUrbanWarningModal({
     onCancel,
 }: Props) {
     if (!open) return null
-    const feeLabel = `${DELIVERY_FEE_INTER_URBAN.toLocaleString('fr-FR')} FCFA`
+    const feeLabel = `${formatNumber(DELIVERY_FEE_INTER_URBAN)} FCFA`
     return (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
             <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900">

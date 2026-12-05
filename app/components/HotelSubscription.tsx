@@ -4,8 +4,9 @@ import { useState, useRef, useEffect } from 'react'
 import { HOTEL_PLANS, type HotelPlan } from '@/lib/hotelPlans'
 import { SubscriptionCheckout } from './SellerSubscription'
 import { SYSTEM_FONT_STACK } from '@/lib/systemFontStack'
+import { formatNumber } from '@/lib/formatNumber'
 
-const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n)
+const fmt = (n: number) => formatNumber(n)
 
 // ═══════════════════════════════════════════════════════
 // TOOLTIP DARK (même pattern que ImmoSubscription)

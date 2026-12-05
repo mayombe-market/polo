@@ -15,6 +15,7 @@ import {
     Camera, Plus, X, Loader2, Check, ChevronDown, ChevronUp,
     GripVertical, Cake, Trash2,
 } from 'lucide-react'
+import { formatNumber } from '@/lib/formatNumber'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -343,7 +344,7 @@ export default function PatisserieProductForm({ sellerId, onSuccess, onCancel, i
                                         <div className="flex-1 min-w-0">
                                             <p className="text-xs font-semibold text-neutral-800">{choice.name}</p>
                                             <p className="text-[10px] text-rose-600 font-bold">
-                                                {choice.price === 0 ? 'Gratuit' : `+${choice.price.toLocaleString('fr-FR')} FCFA`}
+                                                {choice.price === 0 ? 'Gratuit' : `+${formatNumber(choice.price)} FCFA`}
                                             </p>
                                         </div>
                                         <button onClick={() => removeChoice(group.id, choice.id)}

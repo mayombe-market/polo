@@ -12,6 +12,7 @@ import {
     ChevronLeft, ChevronRight, Eye, X, User, ShoppingBag,
     MessageSquare, Image as ImageIcon, RefreshCw
 } from 'lucide-react'
+import { formatNumber } from '@/lib/formatNumber'
 
 // ─── Badge statut ───────────────────────────────────────────────────────────────
 function StatusBadge({ status }: { status: string }) {
@@ -65,7 +66,7 @@ function DisputeModal({
         }
     }
 
-    const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n)
+    const fmt = (n: number) => formatNumber(n)
 
     return (
         <>
@@ -251,7 +252,7 @@ export default function AdminLitigesPage() {
 
     const totalPages = Math.ceil(total / PER_PAGE)
 
-    const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n)
+    const fmt = (n: number) => formatNumber(n)
 
     return (
         <>

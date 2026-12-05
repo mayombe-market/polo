@@ -35,13 +35,14 @@ import { createGuestOrder } from '@/app/actions/guestOrders'
 import type { GuestOrderInput } from '@/app/actions/guestOrders'
 import { trackBehaviorEvent } from '@/app/actions/behaviorAnalytics'
 import { captureAnalyticsContext } from '@/lib/analytics'
+import { formatNumber } from '@/lib/formatNumber'
 
 /** Libellé du prix de livraison d'un vendeur */
 function quoteLabel(q: VendorDeliveryQuote): string {
     if (q.kind === 'fee') {
         if (q.fee === 0) return 'Gratuite'
-        const parts = [`${q.fee.toLocaleString('fr-FR')} F`]
-        if (q.km != null) parts.push(`${q.km.toLocaleString('fr-FR')} km`)
+        const parts = [`${formatNumber(q.fee)} F`]
+        if (q.km != null) parts.push(`${formatNumber(q.km)} km`)
         if (q.intercity) parts.push('autre ville')
         return parts.join(' · ')
     }
@@ -809,17 +810,17 @@ export default function CheckoutPage() {
                                         <div className="bg-slate-50 dark:bg-slate-800 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 space-y-2">
                                             <div className="flex justify-between items-center">
                                                 <p className="text-[10px] font-black uppercase text-slate-500">Articles</p>
-                                                <p className="text-xl font-black italic text-orange-500">{itemsTotal.toLocaleString('fr-FR')} FCFA</p>
+                                                <p className="text-xl font-black italic text-orange-500">{formatNumber(itemsTotal)} FCFA</p>
                                             </div>
                                             {deliveryFeeDisplay > 0 && (
                                                 <div className="flex justify-between items-center pt-2 border-t border-slate-200 dark:border-slate-700">
                                                     <p className="text-[10px] font-bold text-slate-400">Frais de livraison</p>
-                                                    <p className="text-xs font-black text-slate-500">{deliveryFeeDisplay.toLocaleString('fr-FR')} FCFA</p>
+                                                    <p className="text-xs font-black text-slate-500">{formatNumber(deliveryFeeDisplay)} FCFA</p>
                                                 </div>
                                             )}
                                             <p className="text-[9px] text-slate-400 mt-1">
                                                 {deliveryFeeDisplay > 0
-                                                    ? `Transférez les articles au vendeur. Les frais de livraison (${deliveryFeeDisplay.toLocaleString('fr-FR')} FCFA) sont réglés séparément.`
+                                                    ? `Transférez les articles au vendeur. Les frais de livraison (${formatNumber(deliveryFeeDisplay)} FCFA) sont réglés séparément.`
                                                     : 'Transférez ce montant exact au numéro ci-dessus.'}
                                             </p>
                                         </div>
@@ -882,7 +883,7 @@ export default function CheckoutPage() {
                                     <div className="bg-blue-50 dark:bg-blue-500/5 border border-blue-200 dark:border-blue-500/20 rounded-xl p-4">
                                         <p className="text-[10px] font-bold text-blue-700 dark:text-blue-300 leading-relaxed">
                                             Votre panier contient {sellerIds.length} vendeurs. Effectuez un virement séparé à chacun et saisissez chaque code de transaction.
-                                            {deliveryFeeDisplay > 0 && ` Les frais de livraison (${deliveryFeeDisplay.toLocaleString('fr-FR')} FCFA) sont traités séparément.`}
+                                            {deliveryFeeDisplay > 0 && ` Les frais de livraison (${formatNumber(deliveryFeeDisplay)} FCFA) sont traités séparément.`}
                                         </p>
                                     </div>
 
@@ -898,7 +899,7 @@ export default function CheckoutPage() {
                                                     <span className="text-[10px] font-black uppercase text-slate-500 dark:text-slate-400">
                                                         {vn?.shop_name || `Vendeur ${idx + 1}`}
                                                     </span>
-                                                    <span className="text-xs font-black text-orange-500">{vendorAmount.toLocaleString('fr-FR')} FCFA</span>
+                                                    <span className="text-xs font-black text-orange-500">{formatNumber(vendorAmount)} FCFA</span>
                                                 </div>
                                                 <div className="p-4 space-y-3">
                                                     <div className="text-center">
@@ -1152,7 +1153,7 @@ export default function CheckoutPage() {
                                         <div className="p-6 rounded-3xl border-2 border-green-400 dark:border-green-600 bg-green-50 dark:bg-green-950/30 text-center space-y-2">
                                             <p className="text-[10px] font-black uppercase text-green-600 dark:text-green-400 tracking-widest">Frais de livraison calculés</p>
                                             <p className="text-3xl font-black italic text-green-700 dark:text-green-300">
-                                                {patisserieDeliveryFee?.toLocaleString('fr-FR')} FCFA
+                                                {formatNumber(patisserieDeliveryFee)} FCFA
                                             </p>
                                             <button
                                                 type="button"
@@ -1204,7 +1205,7 @@ export default function CheckoutPage() {
                                             <div className="text-right flex items-center gap-3 shrink-0">
                                                 <p className="font-black italic text-sm text-orange-500">
                                                     {cartDelivery.deliveryFee > 0
-                                                        ? `${cartDelivery.deliveryFee.toLocaleString('fr-FR')} F${cartDelivery.feeToAgree ? ' +' : ''}`
+                                                        ? `${formatNumber(cartDelivery.deliveryFee)} F${cartDelivery.feeToAgree ? ' +' : ''}`
                                                         : cartDelivery.feeToAgree ? 'À convenir' : 'Gratuite'}
                                                 </p>
                                                 <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${selectedDelivery === 'vendor_delivery' ? 'border-orange-500 bg-orange-500' : 'border-slate-300 dark:border-slate-600'}`}>
@@ -1410,7 +1411,7 @@ export default function CheckoutPage() {
                                         <div>
                                             <p className="text-[9px] font-black uppercase tracking-widest text-amber-900">Montant à préparer</p>
                                             <p className="text-2xl font-black italic mt-0.5 text-amber-900">
-                                                {grandTotal.toLocaleString('fr-FR')}
+                                                {formatNumber(grandTotal)}
                                                 <span className="text-sm ml-1 font-bold">FCFA</span>
                                             </p>
                                         </div>
@@ -1448,12 +1449,12 @@ export default function CheckoutPage() {
                                         <div>
                                             <p className={`text-[9px] font-black uppercase tracking-widest ${selectedPayment === 'airtel_money' ? 'text-white/80' : 'text-yellow-900'}`}>Articles à transférer</p>
                                             <p className={`text-2xl font-black italic mt-0.5 ${selectedPayment === 'airtel_money' ? 'text-white' : 'text-yellow-900'}`}>
-                                                {total.toLocaleString('fr-FR')}
+                                                {formatNumber(total)}
                                                 <span className="text-sm ml-1 font-bold">FCFA</span>
                                             </p>
                                             {deliveryFee > 0 && (
                                                 <p className={`text-[9px] font-bold mt-0.5 ${selectedPayment === 'airtel_money' ? 'text-white/70' : 'text-yellow-800'}`}>
-                                                    + {deliveryFee.toLocaleString('fr-FR')} FCFA livraison (réglé séparément)
+                                                    + {formatNumber(deliveryFee)} FCFA livraison (réglé séparément)
                                                 </p>
                                             )}
                                         </div>
@@ -1519,7 +1520,7 @@ export default function CheckoutPage() {
                                     <div className="flex-1 min-w-0">
                                         <h4 className="font-black uppercase italic text-[10px] truncate text-stone-900 dark:text-stone-100">{item.name}</h4>
                                         <p className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">
-                                            {item.price.toLocaleString('fr-FR')} F x {item.quantity}
+                                            {formatNumber(item.price)} F x {item.quantity}
                                         </p>
                                         {cartEditable && (
                                             <div className="mt-1.5 flex items-center gap-1.5">
@@ -1550,7 +1551,7 @@ export default function CheckoutPage() {
                                             </div>
                                         )}
                                     </div>
-                                    <p className="font-black italic text-xs text-stone-900 dark:text-stone-100">{(item.price * item.quantity).toLocaleString('fr-FR')} F</p>
+                                    <p className="font-black italic text-xs text-stone-900 dark:text-stone-100">{formatNumber(item.price * item.quantity)} F</p>
                                 </div>
                             ))}
                             {cart.length === 0 && (
@@ -1567,7 +1568,7 @@ export default function CheckoutPage() {
                         <div className="space-y-3 pt-6 border-t border-stone-100 dark:border-stone-800">
                             <div className="flex justify-between text-[10px] font-bold uppercase text-slate-400">
                                 <span>Sous-total</span>
-                                <span>{total.toLocaleString('fr-FR')} FCFA</span>
+                                <span>{formatNumber(total)} FCFA</span>
                             </div>
                             <div className="flex justify-between text-[10px] font-bold uppercase">
                                 <span className="flex items-center gap-1.5 text-slate-400">
@@ -1593,13 +1594,13 @@ export default function CheckoutPage() {
                                     }
                                 >
                                     {isPatisserieOrder
-                                        ? buyerGps ? `+${deliveryFee.toLocaleString('fr-FR')} FCFA` : 'Localisation requise'
+                                        ? buyerGps ? `+${formatNumber(deliveryFee)} FCFA` : 'Localisation requise'
                                         : !selectedDelivery || (selectedDelivery === 'vendor_delivery' && deliveryQuoteLoading)
                                             ? 'À calculer'
                                             : selectedDelivery === 'pickup'
                                                 ? 'Gratuit'
                                                 : deliveryFee > 0
-                                                    ? `+${deliveryFee.toLocaleString('fr-FR')} FCFA${deliveryFeeToAgree ? ' + à convenir' : ''}`
+                                                    ? `+${formatNumber(deliveryFee)} FCFA${deliveryFeeToAgree ? ' + à convenir' : ''}`
                                                     : deliveryFeeToAgree ? 'À convenir' : 'Gratuite'
                                     }
                                 </span>
@@ -1607,7 +1608,7 @@ export default function CheckoutPage() {
                             <div className="flex justify-between items-end pt-4">
                                 <span className="font-black uppercase italic text-lg text-stone-900 dark:text-stone-100">Total</span>
                                 <div className="text-right">
-                                    <span className="text-4xl font-black italic tracking-tighter text-orange-500">{grandTotal.toLocaleString('fr-FR')}</span>
+                                    <span className="text-4xl font-black italic tracking-tighter text-orange-500">{formatNumber(grandTotal)}</span>
                                     <span className="text-[10px] font-black uppercase ml-1 text-stone-900 dark:text-stone-100">FCFA</span>
                                 </div>
                             </div>

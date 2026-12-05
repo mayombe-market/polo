@@ -47,54 +47,33 @@ function Toast({ message, type, onClose }: { message: string; type: 'success' | 
 }
 
 // ═══════════════════════════════════════════════
-// SUCCESS SCREEN (after login)
+// BIENVENUE (après connexion) — petit bandeau, sans bouton : on enchaîne tout seul
 // ═══════════════════════════════════════════════
 function SuccessScreen({ userName, onContinue }: { userName: string; onContinue: () => void }) {
     const [show, setShow] = useState(false)
-    useEffect(() => { requestAnimationFrame(() => setShow(true)) }, [])
+    useEffect(() => {
+        requestAnimationFrame(() => setShow(true))
+        const t = setTimeout(onContinue, 1400)
+        return () => clearTimeout(t)
+    }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
     return (
         <div
-            className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-xl"
-            style={{ opacity: show ? 1 : 0, transition: 'opacity 0.4s ease' }}
+            role="status"
+            aria-live="polite"
+            className="fixed top-6 left-1/2 z-[9999] flex items-center gap-3 px-5 py-3.5 rounded-2xl border border-green-500/25 bg-slate-950/95 backdrop-blur-xl shadow-2xl max-w-[90vw]"
+            style={{
+                transform: `translateX(-50%) translateY(${show ? '0' : '-20px'})`,
+                opacity: show ? 1 : 0,
+                transition: 'all 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+            }}
         >
-            <div
-                className="bg-slate-950 rounded-[28px] p-10 max-w-[380px] w-[90%] text-center border border-green-500/15 shadow-2xl"
-                style={{
-                    transform: show ? 'scale(1)' : 'scale(0.9)',
-                    transition: 'transform 0.5s cubic-bezier(0.16, 1, 0.3, 1)',
-                }}
-            >
-                {/* Animated checkmark */}
-                <div className="w-20 h-20 rounded-full mx-auto mb-5 bg-green-500/10 border-2 border-green-500/30 flex items-center justify-center animate-auth-pop">
-                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" className="animate-auth-check">
-                        <path
-                            d="M5 13l4 4L19 7"
-                            stroke="#4ADE80"
-                            strokeWidth="2.5"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeDasharray="24"
-                            strokeDashoffset="24"
-                            className="animate-auth-dash"
-                        />
-                    </svg>
-                </div>
-
-                <h2 className="text-[#F0ECE2] text-[22px] font-extrabold mb-1.5">
-                    Bienvenue, {userName} !
-                </h2>
-                <p className="text-slate-500 text-[13px] mb-7 leading-relaxed">
-                    Vous êtes maintenant connecté.<br />Bon shopping !
-                </p>
-
-                <button
-                    onClick={onContinue}
-                    className="w-full py-4 rounded-[14px] border-none bg-gradient-to-br from-green-500 to-green-600 text-white text-[15px] font-bold cursor-pointer shadow-lg shadow-green-500/25 hover:scale-[1.03] active:scale-[0.98] transition-transform"
-                >
-                    Continuer mes achats →
-                </button>
-            </div>
+            <span className="w-7 h-7 rounded-full bg-green-500/15 flex items-center justify-center shrink-0">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M5 13l4 4L19 7" stroke="#4ADE80" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+            </span>
+            <span className="text-sm font-semibold text-[#F0ECE2]">Bienvenue, {userName} !</span>
         </div>
     )
 }

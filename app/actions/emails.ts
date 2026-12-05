@@ -3,6 +3,7 @@
 import { deliveryModeLabel as deliveryModeText } from '@/lib/vendorDelivery'
 import { resend, FROM_EMAIL } from '@/lib/resend'
 import { escapeHtml } from '@/lib/escapeHtml'
+import { EMAIL_LOGO } from '@/lib/emailBrand'
 import {
     buildBuyerDecisionEmail,
     buildVendorNewOrderEmail,
@@ -104,6 +105,7 @@ export async function sendOrderConfirmationEmail(data: OrderEmailData) {
 
   <!-- HEADER -->
   <div style="background:#1c1917;padding:36px 32px;text-align:center;">
+    ${EMAIL_LOGO}
     <div style="display:inline-block;border:1.5px solid #ca8a04;border-radius:10px;padding:5px 16px;margin-bottom:20px;">
       <span style="color:#ca8a04;font-size:10px;font-weight:800;letter-spacing:4px;text-transform:uppercase;">MAYOMBE MARKET</span>
     </div>
@@ -234,6 +236,7 @@ export async function sendOrderStatusEmail(
             html: `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff;">
                     <div style="background: #000000; padding: 30px; text-align: center;">
+                        ${EMAIL_LOGO}
                         <h1 style="color: #f97316; margin: 0; font-size: 24px; font-style: italic; text-transform: uppercase;">Mayombe Market</h1>
                     </div>
 
@@ -300,6 +303,7 @@ export async function sendOrderRejectedVendorEmail(vendorEmail: string) {
             html: `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff;">
                     <div style="background: #000000; padding: 30px; text-align: center;">
+                        ${EMAIL_LOGO}
                         <h1 style="color: #f97316; margin: 0; font-size: 24px; font-style: italic; text-transform: uppercase;">Mayombe Market</h1>
                     </div>
                     <div style="padding: 30px;">
@@ -340,6 +344,7 @@ export async function sendNegotiationOfferEmail(
             html: `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff;">
                     <div style="background: #000000; padding: 30px; text-align: center;">
+                        ${EMAIL_LOGO}
                         <h1 style="color: #f97316; margin: 0; font-size: 24px; font-style: italic; text-transform: uppercase;">Mayombe Market</h1>
                     </div>
 
@@ -399,6 +404,7 @@ export async function sendPickupNotificationEmail(
             html: `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff;">
                     <div style="background: #000000; padding: 30px; text-align: center;">
+                        ${EMAIL_LOGO}
                         <h1 style="color: #f97316; margin: 0; font-size: 24px; font-style: italic; text-transform: uppercase;">Mayombe Market</h1>
                     </div>
 
@@ -445,6 +451,7 @@ export async function sendDeliveryConfirmationRequestEmail(
             html: `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff;">
                     <div style="background: #000000; padding: 30px; text-align: center;">
+                        ${EMAIL_LOGO}
                         <h1 style="color: #f97316; margin: 0; font-size: 24px; font-style: italic; text-transform: uppercase;">Mayombe Market</h1>
                     </div>
 
@@ -504,6 +511,7 @@ export async function sendSubscriptionConfirmationEmail(
             html: `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff;">
                     <div style="background: #000000; padding: 30px; text-align: center;">
+                        ${EMAIL_LOGO}
                         <h1 style="color: #f97316; margin: 0; font-size: 24px; font-style: italic; text-transform: uppercase;">Mayombe Market</h1>
                     </div>
 
@@ -552,6 +560,7 @@ export async function sendVendorDeliveryNotificationEmail(
             html: `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff;">
                     <div style="background: #000000; padding: 30px; text-align: center;">
+                        ${EMAIL_LOGO}
                         <h1 style="color: #f97316; margin: 0; font-size: 24px; font-style: italic; text-transform: uppercase;">Mayombe Market</h1>
                     </div>
 
@@ -612,6 +621,7 @@ export async function sendHotelReviewRequestEmail({
 
                     <!-- Header -->
                     <div style="background: #08080E; padding: 30px; text-align: center; border-radius: 0 0 0 0;">
+                        ${EMAIL_LOGO}
                         <h1 style="color: #F59E0B; margin: 0; font-size: 22px; font-style: italic; text-transform: uppercase; font-weight: 900; letter-spacing: 1px;">
                             Mayombe Market
                         </h1>
@@ -706,6 +716,7 @@ export async function sendRetourRequestEmail({
             html: `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff;">
                     <div style="background: #000000; padding: 24px; text-align: center;">
+                        ${EMAIL_LOGO}
                         <h1 style="color: #f97316; margin: 0; font-size: 20px; font-style: italic; text-transform: uppercase;">Mayombe Market — Nouvelle réclamation</h1>
                     </div>
                     <div style="padding: 24px; space-y: 16px;">
@@ -752,6 +763,7 @@ export async function sendRetourAckEmail({
             html: `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff;">
                     <div style="background: #000000; padding: 30px; text-align: center;">
+                        ${EMAIL_LOGO}
                         <h1 style="color: #f97316; margin: 0; font-size: 24px; font-style: italic; text-transform: uppercase;">Mayombe Market</h1>
                     </div>
                     <div style="padding: 30px; text-align: center;">
@@ -796,6 +808,7 @@ export async function sendDisputeAcceptedEmail({
             html: `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff;">
                     <div style="background: #000000; padding: 30px; text-align: center;">
+                        ${EMAIL_LOGO}
                         <h1 style="color: #f97316; margin: 0; font-size: 24px; font-style: italic; text-transform: uppercase;">Mayombe Market</h1>
                     </div>
 
@@ -858,6 +871,7 @@ export async function sendDisputeRejectedEmail({
             html: `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff;">
                     <div style="background: #000000; padding: 30px; text-align: center;">
+                        ${EMAIL_LOGO}
                         <h1 style="color: #f97316; margin: 0; font-size: 24px; font-style: italic; text-transform: uppercase;">Mayombe Market</h1>
                     </div>
 
@@ -961,6 +975,7 @@ export async function sendVendorApprovedEmail(
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff;">
                     <!-- Header -->
                     <div style="background: #08080E; padding: 30px; text-align: center;">
+                        ${EMAIL_LOGO}
                         <h1 style="color: ${cfg.color}; margin: 0; font-size: 24px; font-style: italic; text-transform: uppercase; letter-spacing: 1px;">Mayombe Market</h1>
                         <p style="color: #888; font-size: 12px; margin: 6px 0 0 0;">${cfg.emoji} Espace ${cfg.label}</p>
                     </div>
@@ -1034,6 +1049,7 @@ export async function sendVendorRejectedEmail(
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff;">
                     <!-- Header -->
                     <div style="background: #08080E; padding: 30px; text-align: center;">
+                        ${EMAIL_LOGO}
                         <h1 style="color: #f97316; margin: 0; font-size: 24px; font-style: italic; text-transform: uppercase; letter-spacing: 1px;">Mayombe Market</h1>
                     </div>
 
@@ -1123,6 +1139,7 @@ export async function sendAdminNewVerificationEmail(
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff;">
                     <!-- Header -->
                     <div style="background: #08080E; padding: 24px 30px; text-align: center;">
+                        ${EMAIL_LOGO}
                         <h1 style="color: #f97316; margin: 0; font-size: 20px; font-style: italic; text-transform: uppercase; letter-spacing: 1px;">Mayombe Market</h1>
                         <p style="color: #888; font-size: 12px; margin: 4px 0 0 0;">Panneau d'administration</p>
                     </div>
@@ -1214,6 +1231,7 @@ export async function sendNegotiationResponseEmail(
             html: `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff;">
                     <div style="background: #000000; padding: 30px; text-align: center;">
+                        ${EMAIL_LOGO}
                         <h1 style="color: #f97316; margin: 0; font-size: 24px; font-style: italic; text-transform: uppercase;">Mayombe Market</h1>
                     </div>
 

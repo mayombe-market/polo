@@ -1,4 +1,5 @@
 import { escapeHtml } from '@/lib/escapeHtml'
+import { EMAIL_LOGO } from '@/lib/emailBrand'
 
 const SITE = 'https://www.mayombe-market.com'
 
@@ -41,6 +42,7 @@ function layout(title: string, subtitle: string, accent: string, body: string): 
 <body style="margin:0;padding:20px;background:#f5f5f4;">
 <div style="font-family:'Helvetica Neue',Arial,sans-serif;max-width:560px;margin:0 auto;background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 4px 40px rgba(0,0,0,0.10);">
   <div style="background:#1c1917;padding:32px;text-align:center;">
+    ${EMAIL_LOGO}
     <div style="display:inline-block;border:1.5px solid #ca8a04;border-radius:10px;padding:5px 16px;margin-bottom:18px;">
       <span style="color:#ca8a04;font-size:10px;font-weight:800;letter-spacing:4px;text-transform:uppercase;">MAYOMBE MARKET</span>
     </div>

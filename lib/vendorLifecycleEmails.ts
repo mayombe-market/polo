@@ -4,6 +4,7 @@ import { sendBrevoEmail, isBrevoConfigured } from '@/lib/brevo'
 import { getAdminScopeFromProfileCity } from '@/lib/adminZone'
 import { normalizeToServiceCityCode } from '@/lib/deliveryLocation'
 import { getWaitingVendors } from '@/lib/verificationReminders'
+import { EMAIL_LOGO_LEFT } from '@/lib/emailBrand'
 
 /**
  * E-mails automatiques autour des vendeurs (envoyés par Brevo, journalisés dans vendor_email_log) :
@@ -74,6 +75,7 @@ export function layout(opts: { title: string; badge: string; body: string; foote
   <div style="max-width:560px;margin:0 auto;padding:24px 16px">
     <div style="background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e4e4e7">
       <div style="background:linear-gradient(135deg,#f97316,#f59e0b);padding:22px 24px;color:#fff">
+        ${EMAIL_LOGO_LEFT}
         <div style="font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;opacity:.9">${opts.badge}</div>
         <div style="font-size:20px;font-weight:800;margin-top:6px">${opts.title}</div>
       </div>

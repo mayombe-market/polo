@@ -100,7 +100,7 @@ export default function Footer() {
                     {/* Colonne marque */}
                     <div>
                         <img
-                            src="/logo.png"
+                            src="/logo-dark.png"
                             alt="Mayombe Market"
                             className="ftr-logo"
                             style={{ height: 88, width: 'auto', objectFit: 'contain', marginBottom: 14 }}

@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
+import { LOGO_MARK_DATA_URL } from '@/lib/logoDataUrl'
 
 /** Libellé article pour le PDF : nom + taille / couleur si présents dans l’item commande. */
 function formatInvoiceArticleCell(item: any): string {
@@ -21,28 +22,13 @@ export const generateInvoice = (order: any) => {
         doc.setFillColor(10, 10, 18)
         doc.rect(0, 0, pageW, 46, 'F')
 
-        // ── Logo badge circulaire ──
-        const bx = 26   // centre X du cercle
-        const by = 23   // centre Y du cercle
-        const br = 14   // rayon
-
-        // Cercle vert foncé avec bordure dorée
-        doc.setFillColor(22, 61, 43)      // #163D2B
-        doc.setDrawColor(201, 162, 39)    // #C9A227
-        doc.setLineWidth(0.8)
-        ;(doc as any).circle(bx, by, br, 'FD')
-
-        // Ligne dorée verticale centrale
-        doc.setDrawColor(201, 162, 39)
-        doc.setLineWidth(1.2)
-        doc.line(bx, by - br + 4, bx, by + br - 4)
-
-        // Lettres MM en blanc
-        doc.setTextColor(255, 255, 255)
-        doc.setFontSize(9)
-        doc.setFont('helvetica', 'bold')
-        doc.text('M', bx - 8, by + 3.5)
-        doc.text('M', bx + 1, by + 3.5)
+        // ── Logo officiel ──
+        const bx = 26   // centre X du logo
+        const by = 21   // centre Y du logo
+        const br = 13   // demi-côté
+        try {
+            doc.addImage(LOGO_MARK_DATA_URL, 'PNG', bx - br, by - br, br * 2, br * 2)
+        } catch { /* logo facultatif : le reçu reste valable sans */ }
 
         // ── Texte MAYOMBE / MARKET ──
         doc.setTextColor(255, 255, 255)
@@ -52,7 +38,7 @@ export const generateInvoice = (order: any) => {
 
         doc.setFontSize(7)
         doc.setFont('helvetica', 'normal')
-        doc.setTextColor(201, 162, 39)   // doré
+        doc.setTextColor(245, 165, 36)   // orange du logo
         doc.text('M A R K E T', bx + br + 6, by + 7)
 
         // Coordonnées

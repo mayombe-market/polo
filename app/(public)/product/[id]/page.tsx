@@ -39,6 +39,7 @@ import {
 } from '@/lib/realEstateListing'
 import RealEstateListingDetails from '@/app/components/RealEstateListingDetails'
 import ProductDetailSkeleton from '@/app/components/skeletons/ProductDetailSkeleton'
+import { parseProductDetails } from '@/lib/productDetails'
 import ReviewForm from '@/app/components/ReviewForm'
 import { isHiddenCategory } from '@/lib/hiddenCategories'
 import { formatNumber } from '@/lib/formatNumber'
@@ -361,6 +362,7 @@ export default function ProductDetailPage() {
         (Number(basePrice) >= 100 && !realEstateExtras?.priceOnRequest)
 
     const isImmo = isRealEstateProduct(product)
+    const productDetails = isImmo ? [] : parseProductDetails(product?.listing_extras)
     const isHotelProduct = isHotelListing(product?.listing_extras)
     const isPremiumSeller = shop?.subscription_plan === 'pro' || shop?.subscription_plan === 'premium'
     const hasComparePrice = isPremiumSeller && typeof product.compare_price === 'number' && product.compare_price > effectivePrice
@@ -813,11 +815,52 @@ export default function ProductDetailPage() {
 
                     {realEstateExtras && !isImmo && <RealEstateListingDetails extras={realEstateExtras} />}
 
-                    {/* Product name */}
+                    {/* Nom du produit + détails juste en dessous (façon Amazon) */}
                     {!isImmo && (
-                    <h1 className="text-3xl lg:text-[2rem] font-semibold text-slate-900 dark:text-white leading-[1.15] mb-2 tracking-tight">
-                        {product.name}
-                    </h1>
+                        <div className="mb-4">
+                            <Link
+                                href={`/store/${product.seller_id}`}
+                                className="text-[13px] font-semibold text-sky-700 dark:text-sky-400 hover:underline no-underline"
+                            >
+                                Visiter la boutique {shopName}
+                            </Link>
+                            <h1 className="mt-1 text-3xl lg:text-[2rem] font-semibold text-slate-900 dark:text-white leading-[1.15] tracking-tight">
+                                {product.name}
+                            </h1>
+
+                            {/* Note · ventes · vues */}
+                            {(reviews.length > 0 || product.confirmed_sales_count > 0 || product.views_count > 0) && (
+                                <div className="mt-2 flex items-center gap-2.5 flex-wrap">
+                                    {reviews.length > 0 && (
+                                        <>
+                                            <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">{avgRating.toFixed(1).replace('.', ',')}</span>
+                                            <StarRating rating={avgRating} size={14} />
+                                            <span className="text-sky-700 dark:text-sky-400 text-[13px]">({formatNumber(reviews.length)} avis)</span>
+                                        </>
+                                    )}
+                                    {product.confirmed_sales_count > 0 && (
+                                        <span className="text-[13px] text-slate-700 dark:text-slate-300">
+                                            <strong>{formatNumber(product.confirmed_sales_count)} vendu{product.confirmed_sales_count > 1 ? 's' : ''}</strong> sur Mayombe
+                                        </span>
+                                    )}
+                                    {product.views_count > 0 && (
+                                        <span className="text-slate-400 text-[12px]">{formatNumber(product.views_count)} vues</span>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Caractéristiques saisies par le vendeur */}
+                            {productDetails.length > 0 && (
+                                <ul className="mt-3 space-y-1.5 border-t border-slate-200/70 dark:border-white/[0.08] pt-3">
+                                    {productDetails.slice(0, 6).map((d, i) => (
+                                        <li key={i} className="flex gap-2 text-sm leading-snug">
+                                            {d.label && <span className="shrink-0 font-semibold text-slate-900 dark:text-white">{d.label} :</span>}
+                                            <span className="text-slate-600 dark:text-slate-300">{d.value}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
                     )}
 
                     {/* Prix unique (rouge) — hors immo */}
@@ -900,8 +943,8 @@ export default function ProductDetailPage() {
                         </div>
                     )}
 
-                    {/* Avis / vues / ventes confirmées */}
-                    {(reviews.length > 0 || product.views_count > 0 || product.confirmed_sales_count > 0) && (
+                    {/* Avis / vues / ventes confirmées — immobilier (les autres produits l'ont sous le titre) */}
+                    {isImmo && (reviews.length > 0 || product.views_count > 0 || product.confirmed_sales_count > 0) && (
                         <div className="flex items-center gap-2.5 mb-4 flex-wrap">
                             {reviews.length > 0 && (
                                 <>
@@ -1214,6 +1257,16 @@ export default function ProductDetailPage() {
                                             </dd>
                                         </div>
                                     )}
+                                    {productDetails.map((d, i) => (
+                                        <div key={`detail-${i}`} className="flex flex-col gap-1 px-5 py-4 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+                                            <dt className="shrink-0 text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                                                {d.label || 'Caractéristique'}
+                                            </dt>
+                                            <dd className="min-w-0 text-right text-sm font-medium text-slate-900 dark:text-white sm:max-w-[60%]">
+                                                {d.value}
+                                            </dd>
+                                        </div>
+                                    ))}
                                     {product.has_stock && (
                                         <div className="flex flex-col gap-1 px-5 py-4 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
                                             <dt className="shrink-0 text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">

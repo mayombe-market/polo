@@ -170,6 +170,26 @@ type CatCfg = {
     badge?: string
 }
 
+/**
+ * Transforme les caractéristiques saisies (étape 4) en paires { label, value }.
+ * Le libellé vient de l'attribut recommandé de la catégorie (« Matière — ex: 100% coton » → « Matière »).
+ */
+function buildProductDetails(values: string[], attrs?: string[]): { label: string; value: string }[] {
+    return values
+        .map((raw, i) => {
+            const value = raw.trim().slice(0, 120)
+            if (!value) return null
+            // Le vendeur a écrit lui-même « Matière : coton »
+            const own = value.match(/^([^:]{2,40}):\s*(.+)$/)
+            if (own) return { label: own[1].trim(), value: own[2].trim() }
+            const hint = attrs?.[i]
+            const label = hint ? hint.split(/\s+[—(-]\s*|\s*\(/)[0].trim().slice(0, 40) : ''
+            return { label, value }
+        })
+        .filter((d): d is { label: string; value: string } => d !== null)
+        .slice(0, 12)
+}
+
 const CATEGORY_CONFIG: Record<string, CatCfg> = {
     "Mode & Beauté": {
         sizeKindDefault: 'clothing',
@@ -1213,6 +1233,8 @@ export default function AddProductForm({
             }
 
             const surfaceNum = parseFloat(reSurfaceValue.replace(',', '.'))
+            // Étape 4 « Détails » : enregistrés avec le produit (affichés sous le titre de la fiche)
+            const productDetails = buildProductDetails(features, CATEGORY_CONFIG[selectedCategory]?.attrs)
             const listingExtrasPayload = publishAsRealEstate
                 ? buildListingExtrasV1({
                       offerType: reOfferType,
@@ -1250,6 +1272,7 @@ export default function AddProductForm({
                     listing_extras: {
                         ...(listingExtrasPayload as Record<string, unknown> | undefined ?? {}),
                         ...(Object.keys(sizeGuide).length > 0 ? { size_guide: sizeGuide } : {}),
+                        ...(!publishAsRealEstate && productDetails.length > 0 ? { details: productDetails } : {}),
                     },
                     compare_price: !publishAsRealEstate && isPremiumPlan && comparePrice
                         ? parseInt(comparePrice, 10)

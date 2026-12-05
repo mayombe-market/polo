@@ -23,6 +23,7 @@ import LikeButton from './LikeButton'
 import { isPromoActive, getPromoPrice, getPromoTimeRemaining } from '@/lib/promo'
 import { normalizeProductImageUrl } from '@/lib/resolveProductImageUrl'
 import { formatNumber } from '@/lib/formatNumber'
+import { rememberProductPreview } from '@/lib/productPreview'
 
 /** Données catalogue telles que renvoyées par Supabase / listes (champs souvent tous présents, parfois retardés). */
 export interface ProductCardProduct {
@@ -173,6 +174,7 @@ function ProductCardInner({
     return (
         <Link
             href={`/product/${product.id}`}
+            onClick={() => rememberProductPreview({ id: String(product.id), name: displayName, price: effectivePrice, image: imgSrc, category: product.category?.trim() || '' })}
             className="group relative bg-white dark:bg-stone-900 rounded-[1.75rem] overflow-hidden border border-stone-100/80 dark:border-stone-800/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:shadow-none transition-all duration-300 motion-safe:hover:-translate-y-1 hover:shadow-[0_20px_48px_-8px_rgba(0,0,0,0.13)] dark:hover:shadow-[0_20px_48px_-8px_rgba(0,0,0,0.5)] hover:border-stone-200/80 dark:hover:border-stone-700/60 block cursor-pointer"
         >
             {/* ── Image ── */}

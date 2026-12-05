@@ -8,6 +8,7 @@ import { isPromoActive, getPromoPrice } from '@/lib/promo'
 import { normalizeProductImageUrl } from '@/lib/resolveProductImageUrl'
 import type { ProductCardProduct } from '@/app/components/ProductCard'
 import { formatNumber } from '@/lib/formatNumber'
+import { rememberProductPreview } from '@/lib/productPreview'
 
 const PLACEHOLDER_IMG = '/placeholder-image.svg'
 
@@ -75,6 +76,7 @@ export default function TrendProductCard({ product, aboveFold = false }: TrendPr
     return (
         <Link
             href={`/product/${product.id}`}
+            onClick={() => rememberProductPreview({ id: String(product.id), name: displayName, price: hasPromo ? promoPrice : basePrice, image: imgSrc, category: product.category?.trim() || '' })}
             className="flex h-full min-h-0 flex-col rounded-xl border border-neutral-200/90 bg-white p-3 shadow-sm transition-shadow duration-200 hover:shadow-md dark:border-neutral-700 dark:bg-neutral-900"
         >
             <div className="relative aspect-square overflow-hidden rounded-lg bg-white dark:bg-neutral-950">

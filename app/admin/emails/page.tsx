@@ -2,15 +2,16 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Mail, Send, Loader2, UserPlus, PackagePlus, CalendarDays, BarChart3, CheckCircle2, AlertTriangle, Clock } from 'lucide-react'
+import { Mail, Send, Loader2, UserPlus, PackagePlus, CalendarDays, BarChart3, CheckCircle2, AlertTriangle, Clock, Megaphone, BellRing, ThumbsUp, ThumbsDown } from 'lucide-react'
 import { toast } from 'sonner'
 import {
     adminGetVendorEmailJournal,
     adminPreviewNextRun,
     adminSendVendorEmailPreview,
+    type NextRunReport,
     type VendorEmailJournal,
 } from '@/app/actions/vendorEmails'
-import type { LifecycleRunReport, VendorEmailKind } from '@/lib/vendorLifecycleEmails'
+import type { VendorEmailKind } from '@/lib/vendorLifecycleEmails'
 import { formatAdminDateTime } from '@/lib/formatDateTime'
 
 const KINDS: {
@@ -19,7 +20,8 @@ const KINDS: {
     when: string
     to: string
     icon: typeof Mail
-    next: keyof Pick<LifecycleRunReport, 'newVendorAlerts' | 'firstProduct' | 'weeklyVendor' | 'weeklyAdmin'>
+    /** Liste « ce qui partira demain matin » ; null = e-mail envoyé sur événement, pas par le robot */
+    next: keyof Pick<NextRunReport, 'newVendorAlerts' | 'firstProduct' | 'weeklyVendor' | 'weeklyAdmin' | 'adReminders'> | null
 }[] = [
     {
         kind: 'admin_new_vendor',
@@ -53,6 +55,38 @@ const KINDS: {
         icon: BarChart3,
         next: 'weeklyAdmin',
     },
+    {
+        kind: 'ad_paid_admin',
+        title: 'Pub payée à valider',
+        when: 'Tout de suite, dès qu’un vendeur a payé une pub : boutique, montant, opérateur, code de transaction et visuel.',
+        to: 'Toi (admin)',
+        icon: Megaphone,
+        next: null,
+    },
+    {
+        kind: 'ad_pending_reminder',
+        title: 'Rappel : pubs en attente',
+        when: 'Chaque matin vers 9 h, si une pub payée attend ta validation depuis plus de 24 h.',
+        to: 'Toi (admin)',
+        icon: BellRing,
+        next: 'adReminders',
+    },
+    {
+        kind: 'ad_approved',
+        title: 'Pub validée',
+        when: 'Dès que tu valides une pub : dates de diffusion et emplacement.',
+        to: 'Vendeur',
+        icon: ThumbsUp,
+        next: null,
+    },
+    {
+        kind: 'ad_rejected',
+        title: 'Pub refusée',
+        when: 'Dès que tu refuses une pub : avec le motif que tu as écrit.',
+        to: 'Vendeur',
+        icon: ThumbsDown,
+        next: null,
+    },
 ]
 
 const KIND_LABEL: Record<VendorEmailKind, string> = {
@@ -60,6 +94,10 @@ const KIND_LABEL: Record<VendorEmailKind, string> = {
     first_product: 'Premier produit',
     weekly_vendor: 'Résumé vendeur',
     weekly_admin: 'Résumé admin',
+    ad_paid_admin: 'Pub payée',
+    ad_pending_reminder: 'Rappel pubs',
+    ad_approved: 'Pub validée',
+    ad_rejected: 'Pub refusée',
 }
 
 const DELIVERY: Record<string, { label: string; cls: string }> = {
@@ -75,7 +113,7 @@ const DELIVERY: Record<string, { label: string; cls: string }> = {
 
 export default function AdminEmailsPage() {
     const [journal, setJournal] = useState<VendorEmailJournal | null>(null)
-    const [next, setNext] = useState<LifecycleRunReport | null>(null)
+    const [next, setNext] = useState<NextRunReport | null>(null)
     const [loading, setLoading] = useState(true)
     const [sending, setSending] = useState<VendorEmailKind | null>(null)
 
@@ -131,7 +169,7 @@ export default function AdminEmailsPage() {
                         ? 'En attente de la clé Brevo sur Vercel : aucun e-mail ne part.'
                         : !ready
                             ? 'En attente de la migration SQL (journal des envois) : aucun e-mail ne part.'
-                            : 'Actif. Le robot passe chaque matin vers 9 h 10 ; l’alerte « nouveau vendeur » part dès l’inscription.'}
+                            : 'Actif. Le robot passe chaque matin vers 9 h 10 ; les alertes « nouveau vendeur » et « pub payée » et les e-mails de décision partent tout de suite.'}
                     {' '}Les relances « terminez votre vérification » sont suivies sur la page{' '}
                     <Link href="/admin/verifications" className="underline font-bold">Vérifications</Link>.
                 </span>
@@ -140,7 +178,7 @@ export default function AdminEmailsPage() {
             <div className="grid gap-3 md:grid-cols-2 mb-8">
                 {KINDS.map(k => {
                     const Icon = k.icon
-                    const planned = next ? next[k.next] : []
+                    const planned = next && k.next ? next[k.next] : []
                     return (
                         <div key={k.kind} className="rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex flex-col">
                             <div className="flex items-center gap-2 mb-2">
@@ -155,14 +193,14 @@ export default function AdminEmailsPage() {
                             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed mb-3">{k.when}</p>
                             <div className="text-[11px] text-slate-500 dark:text-slate-400 space-y-1 mb-3">
                                 <p><b className="text-slate-700 dark:text-slate-200">{journal?.totals[k.kind] ?? 0}</b> envoyé{(journal?.totals[k.kind] ?? 0) > 1 ? 's' : ''} au total</p>
-                                <p className="flex items-start gap-1">
+                                {k.next && <p className="flex items-start gap-1">
                                     <Clock size={11} className="mt-0.5 shrink-0" />
                                     <span>
                                         Demain matin :{' '}
                                         {loading ? '…' : planned.length === 0 ? 'rien à envoyer' : `${planned.length} e-mail${planned.length > 1 ? 's' : ''}`}
                                         {(k.kind === 'weekly_vendor' || k.kind === 'weekly_admin') && !loading && planned.length === 0 ? ' (seulement le lundi)' : ''}
                                     </span>
-                                </p>
+                                </p>}
                                 {planned.length > 0 && (
                                     <ul className="pl-4 list-disc">
                                         {planned.slice(0, 6).map(p => <li key={p} className="break-words">{p}</li>)}

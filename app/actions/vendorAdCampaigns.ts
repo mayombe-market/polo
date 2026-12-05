@@ -11,6 +11,23 @@ import {
     type AdDurationDays,
 } from '@/lib/adCampaignPricing'
 import { createNotification } from '@/app/actions/notifications'
+import { after } from 'next/server'
+import { createClient } from '@supabase/supabase-js'
+import { notifyAdDecision, notifyAdPaid } from '@/lib/adCampaignEmails'
+
+/** E-mails pubs (Brevo) envoyés après la réponse, sans bloquer l'action. */
+function emailAfter(task: (svc: ReturnType<typeof createClient>) => Promise<void>) {
+    after(async () => {
+        try {
+            const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+            const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+            if (!url || !key) return
+            await task(createClient(url, key))
+        } catch (err) {
+            console.error('[ad-emails]', err)
+        }
+    })
+}
 
 async function getSupabase() {
     const cookieStore = await cookies()
@@ -191,6 +208,7 @@ export async function declareVendorAdPayment(campaignId: string, input: DeclareV
         .eq('id', campaignId)
 
     if (error) return { error: error.message }
+    emailAfter(svc => notifyAdPaid(svc, campaignId))
     revalidatePath('/vendor/ad-campaigns')
     revalidatePath('/admin/ads')
     return { success: true }
@@ -264,6 +282,7 @@ export async function adminApproveVendorAdCampaign(
             '/vendor/ad-campaigns',
         ).catch(() => {})
     }
+    emailAfter(svc => notifyAdDecision(svc, campaignId, 'approved'))
 
     revalidatePath('/')
     revalidatePath('/admin/ads')
@@ -303,6 +322,7 @@ export async function adminRejectVendorAdCampaign(campaignId: string, reason: st
             '/vendor/ad-campaigns',
         ).catch(() => {})
     }
+    emailAfter(svc => notifyAdDecision(svc, campaignId, 'rejected'))
 
     revalidatePath('/')
     revalidatePath('/admin/ads')
@@ -459,6 +479,7 @@ export async function submitVendorAdCampaignWithPayment(input: SubmitVendorAdCam
 
     if (insertError) return { error: insertError.message }
     if (!campaign) return { error: 'Campagne non créée' }
+    emailAfter(svc => notifyAdPaid(svc, campaign.id as string))
 
     revalidatePath('/vendor/ad-campaigns')
     revalidatePath('/admin/ads')

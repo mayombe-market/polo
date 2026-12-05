@@ -21,6 +21,16 @@ import {
     type VendorEmailKind,
     type VendorProfileLite,
 } from '@/lib/vendorLifecycleEmails'
+import {
+    adApprovedVendorEmail,
+    adPaidAdminEmail,
+    adPendingReminderEmail,
+    adRejectedVendorEmail,
+    latestCampaignForPreview,
+    runAdPendingReminders,
+} from '@/lib/adCampaignEmails'
+
+export type NextRunReport = LifecycleRunReport & { adReminders: string[] }
 
 async function getSupabase() {
     const cookieStore = await cookies()
@@ -96,7 +106,10 @@ export interface VendorEmailJournal {
     totals: Record<VendorEmailKind, number>
 }
 
-const EMPTY_TOTALS: Record<VendorEmailKind, number> = { admin_new_vendor: 0, first_product: 0, weekly_vendor: 0, weekly_admin: 0 }
+const EMPTY_TOTALS: Record<VendorEmailKind, number> = {
+    admin_new_vendor: 0, first_product: 0, weekly_vendor: 0, weekly_admin: 0,
+    ad_paid_admin: 0, ad_pending_reminder: 0, ad_approved: 0, ad_rejected: 0,
+}
 
 export async function adminGetVendorEmailJournal(): Promise<VendorEmailJournal | { error: string }> {
     const auth = await requireAdmin()
@@ -148,7 +161,7 @@ export async function adminGetVendorEmailJournal(): Promise<VendorEmailJournal |
 }
 
 /** Ce que le robot enverrait au prochain passage (aucun envoi, aucune écriture). */
-export async function adminPreviewNextRun(): Promise<LifecycleRunReport | { error: string }> {
+export async function adminPreviewNextRun(): Promise<NextRunReport | { error: string }> {
     const auth = await requireAdmin()
     if ('error' in auth) return auth
     const tomorrow9h = (() => {
@@ -157,7 +170,12 @@ export async function adminPreviewNextRun(): Promise<LifecycleRunReport | { erro
         d.setUTCHours(9, 10, 0, 0)
         return d.getTime() - 3_600_000
     })()
-    return runVendorLifecycleEmails(getServiceClient(), { dryRun: true, now: tomorrow9h })
+    const svc = getServiceClient()
+    const [base, ads] = await Promise.all([
+        runVendorLifecycleEmails(svc, { dryRun: true, now: tomorrow9h }),
+        runAdPendingReminders(svc, { dryRun: true, now: tomorrow9h }),
+    ])
+    return { ...base, adReminders: ads.planned }
 }
 
 /** Envoie à l'admin connecté un exemple de l'e-mail choisi (données réelles, objet préfixé « [Exemple] »). */
@@ -192,9 +210,20 @@ export async function adminSendVendorEmailPreview(kind: VendorEmailKind): Promis
         if (best) { built = weeklyVendorEmail(best, stats.get(best.id)!, now); vendorId = best.id }
     } else if (kind === 'weekly_admin') {
         built = weeklyAdminEmail(await computeWeeklyAdminStats(svc, now), now)
+    } else {
+        const ad = await latestCampaignForPreview(svc)
+        if (ad) {
+            vendorId = ad.campaign.seller_id
+            if (kind === 'ad_paid_admin') built = adPaidAdminEmail(ad.campaign, ad.vendor)
+            else if (kind === 'ad_pending_reminder') built = adPendingReminderEmail([ad], now)
+            else if (ad.vendor && kind === 'ad_approved') built = adApprovedVendorEmail(ad.campaign, ad.vendor)
+            else if (ad.vendor && kind === 'ad_rejected') {
+                built = adRejectedVendorEmail({ ...ad.campaign, reject_reason: ad.campaign.reject_reason || 'Paiement non reçu (exemple)' }, ad.vendor)
+            }
+        }
     }
 
-    if (!built) return { error: 'Aucun vendeur ne permet de construire cet exemple pour le moment.' }
+    if (!built) return { error: 'Aucune donnée ne permet de construire cet exemple pour le moment.' }
 
     const r = await sendAndLog(svc, {
         kind,

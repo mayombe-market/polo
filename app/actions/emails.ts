@@ -14,6 +14,7 @@ import {
     type VendorCancelledEmailInput,
     type VendorReminderEmailInput,
 } from '@/lib/orderDecisionEmails'
+import { formatNumber } from '@/lib/formatNumber'
 
 async function sendBuilt(to: string, built: { subject: string; html: string }, tag: string) {
     try {
@@ -88,7 +89,7 @@ export async function sendOrderConfirmationEmail(data: OrderEmailData) {
             <tr>
                 <td style="padding:14px 16px;border-bottom:1px solid #f5f5f4;font-size:13px;color:#1c1917;">${escapeHtml(item.name)}</td>
                 <td style="padding:14px 16px;border-bottom:1px solid #f5f5f4;text-align:center;font-size:13px;color:#78716c;">×${item.quantity}</td>
-                <td style="padding:14px 16px;border-bottom:1px solid #f5f5f4;text-align:right;font-weight:700;font-size:13px;color:#1c1917;">${(item.price * item.quantity).toLocaleString('fr-FR')} FCFA</td>
+                <td style="padding:14px 16px;border-bottom:1px solid #f5f5f4;text-align:right;font-weight:700;font-size:13px;color:#1c1917;">${formatNumber(item.price * item.quantity)} FCFA</td>
             </tr>
         `)
         .join('')
@@ -137,14 +138,14 @@ export async function sendOrderConfirmationEmail(data: OrderEmailData) {
     <div style="background:#fafaf9;border:1px solid #e7e5e4;border-radius:14px;padding:18px;margin-bottom:22px;">
       <table width="100%">
         <tr><td style="padding-bottom:10px;font-size:13px;color:#78716c;">Sous-total produits</td>
-            <td style="padding-bottom:10px;text-align:right;font-size:13px;font-weight:700;color:#1c1917;">${subtotal.toLocaleString('fr-FR')} FCFA</td></tr>
+            <td style="padding-bottom:10px;text-align:right;font-size:13px;font-weight:700;color:#1c1917;">${formatNumber(subtotal)} FCFA</td></tr>
         ${deliveryFee > 0 ? `
         <tr><td style="padding-bottom:10px;font-size:13px;color:#78716c;">Livraison${deliveryModeLabel ? ` · ${deliveryModeLabel}` : ''}</td>
-            <td style="padding-bottom:10px;text-align:right;font-size:13px;font-weight:700;color:#1c1917;">+${deliveryFee.toLocaleString('fr-FR')} FCFA</td></tr>
+            <td style="padding-bottom:10px;text-align:right;font-size:13px;font-weight:700;color:#1c1917;">+${formatNumber(deliveryFee)} FCFA</td></tr>
         ` : ''}
         <tr style="border-top:1px solid #e7e5e4;">
           <td style="padding-top:12px;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:#1c1917;">Total payé</td>
-          <td style="padding-top:12px;text-align:right;font-size:22px;font-weight:900;color:#ca8a04;">${data.total.toLocaleString('fr-FR')} FCFA</td>
+          <td style="padding-top:12px;text-align:right;font-size:22px;font-weight:900;color:#ca8a04;">${formatNumber(data.total)} FCFA</td>
         </tr>
       </table>
     </div>
@@ -363,11 +364,11 @@ export async function sendNegotiationOfferEmail(
                         <div style="display: flex; gap: 16px; margin: 20px 0;">
                             <div style="flex: 1; background: #f8fafc; padding: 16px; border-radius: 12px;">
                                 <p style="font-size: 11px; color: #94a3b8; text-transform: uppercase; margin: 0 0 4px 0;">Prix initial</p>
-                                <p style="font-size: 18px; font-weight: bold; color: #64748b; text-decoration: line-through; margin: 0;">${initialPrice.toLocaleString('fr-FR')} F</p>
+                                <p style="font-size: 18px; font-weight: bold; color: #64748b; text-decoration: line-through; margin: 0;">${formatNumber(initialPrice)} F</p>
                             </div>
                             <div style="flex: 1; background: #fff7ed; border: 1px solid #fed7aa; padding: 16px; border-radius: 12px;">
                                 <p style="font-size: 11px; color: #ea580c; text-transform: uppercase; margin: 0 0 4px 0;">Offre proposée (-${discount}%)</p>
-                                <p style="font-size: 18px; font-weight: bold; color: #ea580c; margin: 0;">${proposedPrice.toLocaleString('fr-FR')} F</p>
+                                <p style="font-size: 18px; font-weight: bold; color: #ea580c; margin: 0;">${formatNumber(proposedPrice)} F</p>
                             </div>
                         </div>
 
@@ -521,7 +522,7 @@ export async function sendSubscriptionConfirmationEmail(
                         </div>
                         <h2 style="color: #0f172a; margin-bottom: 8px; font-size: 22px;">Félicitations ${escapeHtml(vendorName)} !</h2>
                         <p style="color: #64748b; font-size: 15px; margin-bottom: 4px;">Votre plan <strong style="color: #f97316;">${escapeHtml(planName)}</strong> est maintenant actif.</p>
-                        <p style="color: #94a3b8; font-size: 13px;">Paiement de ${planPrice.toLocaleString('fr-FR')} FCFA confirmé.</p>
+                        <p style="color: #94a3b8; font-size: 13px;">Paiement de ${formatNumber(planPrice)} FCFA confirmé.</p>
 
                         <div style="background: #f8fafc; padding: 24px; border-radius: 16px; margin: 28px 0; text-align: left;">
                             <p style="font-size: 11px; color: #f97316; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin: 0 0 16px 0;">Vos avantages</p>
@@ -573,7 +574,7 @@ export async function sendVendorDeliveryNotificationEmail(
 
                         <div style="background: #f0fdf4; border: 1px solid #bbf7d0; padding: 20px; border-radius: 12px; margin: 24px 0;">
                             <p style="font-size: 12px; color: #94a3b8; text-transform: uppercase; margin: 0 0 8px 0;">Votre revenu</p>
-                            <p style="font-size: 24px; font-weight: bold; color: #22c55e; margin: 0;">${vendorPayout.toLocaleString('fr-FR')} FCFA</p>
+                            <p style="font-size: 24px; font-weight: bold; color: #22c55e; margin: 0;">${formatNumber(vendorPayout)} FCFA</p>
                             <p style="font-size: 11px; color: #64748b; margin: 8px 0 0 0;">Les fonds seront libérés sous 48h.</p>
                         </div>
                     </div>
@@ -1220,8 +1221,8 @@ export async function sendNegotiationResponseEmail(
     const statusLabel = accepted ? 'Acceptée' : 'Refusée'
     const safeProduct = escapeHtml(productName)
     const statusMessage = accepted
-        ? `Votre offre de ${proposedPrice.toLocaleString('fr-FR')} FCFA pour &laquo;${safeProduct}&raquo; a été acceptée ! Rendez-vous sur la page du produit pour acheter à ce prix.`
-        : `Votre offre de ${proposedPrice.toLocaleString('fr-FR')} FCFA pour &laquo;${safeProduct}&raquo; a été refusée par le vendeur.`
+        ? `Votre offre de ${formatNumber(proposedPrice)} FCFA pour &laquo;${safeProduct}&raquo; a été acceptée ! Rendez-vous sur la page du produit pour acheter à ce prix.`
+        : `Votre offre de ${formatNumber(proposedPrice)} FCFA pour &laquo;${safeProduct}&raquo; a été refusée par le vendeur.`
 
     try {
         await resend.emails.send({

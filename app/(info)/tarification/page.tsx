@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { PricingSection, PLANS } from "@/app/components/SellerSubscription";
 import { SYSTEM_FONT_STACK } from "@/lib/systemFontStack";
 import { FEATURES } from "@/lib/featureFlags";
+import { formatNumber } from '@/lib/formatNumber'
 
-const fmt = (n: number) => new Intl.NumberFormat("fr-FR").format(n);
+const fmt = (n: number) => formatNumber(n);
 
 export default function TarificationPage() {
   const router = useRouter();

@@ -12,6 +12,7 @@ import { Truck, Store, ArrowRight, ShieldCheck, ChevronLeft, ChevronRight, Packa
 import type { UnifiedHeroSlide } from '@/lib/mergeHeroSlides'
 import { normalizeProductImageUrl } from '@/lib/resolveProductImageUrl'
 import { heroImageUrl, heroImageSrcSet } from '@/lib/heroImageUrl'
+import { formatNumber } from '@/lib/formatNumber'
 
 /** Visuel central « confiance » (hors catalogue) — livraison / soin colis ; remplaçable par une image maison. */
 const REASSURANCE_HERO_IMAGE =
@@ -353,11 +354,11 @@ export default function ClientHomePage({
                 {(totalProducts > 0 || totalVendors > 0) && (
                     <section className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-6">
                         <div className="rounded-2xl border border-neutral-200/80 bg-neutral-50/80 px-5 py-6 text-center dark:border-neutral-800 dark:bg-neutral-900/50">
-                            <p className="text-2xl font-black tracking-tight text-orange-500 md:text-3xl">{totalProducts.toLocaleString('fr-FR')}+</p>
+                            <p className="text-2xl font-black tracking-tight text-orange-500 md:text-3xl">{formatNumber(totalProducts)}+</p>
                             <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-500">Produits</p>
                         </div>
                         <div className="rounded-2xl border border-neutral-200/80 bg-neutral-50/80 px-5 py-6 text-center dark:border-neutral-800 dark:bg-neutral-900/50">
-                            <p className="text-2xl font-black tracking-tight text-orange-500 md:text-3xl">{totalVendors.toLocaleString('fr-FR')}+</p>
+                            <p className="text-2xl font-black tracking-tight text-orange-500 md:text-3xl">{formatNumber(totalVendors)}+</p>
                             <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-500">Boutiques</p>
                         </div>
                         <div className="rounded-2xl border border-neutral-200/80 bg-neutral-50/80 px-5 py-6 text-center dark:border-neutral-800 dark:bg-neutral-900/50">

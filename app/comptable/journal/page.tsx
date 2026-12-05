@@ -7,8 +7,9 @@ import { Loader2, RefreshCw, Download, X, Send } from 'lucide-react'
 import { toast } from 'sonner'
 import { useRealtime } from '@/hooks/useRealtime'
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
+import { formatNumber } from '@/lib/formatNumber'
 
-const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n)
+const fmt = (n: number) => formatNumber(n)
 
 function toLocalDate(d: Date) { return d.toISOString().slice(0, 10) }
 

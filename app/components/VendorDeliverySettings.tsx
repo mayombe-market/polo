@@ -8,6 +8,7 @@ import {
     saveVendorShopLocation,
 } from '@/app/actions/vendorDelivery'
 import { DELIVERY_DEFAULTS, perKmFee, type VendorDeliveryOption } from '@/lib/vendorDelivery'
+import { formatNumber } from '@/lib/formatNumber'
 
 const OPTIONS: { value: VendorDeliveryOption; title: string; text: string; Icon: typeof Gift }[] = [
     { value: 'free', title: 'Livraison gratuite', text: 'Vous livrez sans frais pour le client.', Icon: Gift },
@@ -27,7 +28,7 @@ function toInt(v: string): number | null {
     return Number.isFinite(n) ? Math.round(n) : NaN
 }
 
-const fcfa = (n: number) => `${n.toLocaleString('fr-FR')} FCFA`
+const fcfa = (n: number) => `${formatNumber(n)} FCFA`
 
 export default function VendorDeliverySettings() {
     const [fetching, setFetching] = useState(true)

@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/formatNumber'
 /**
  * Métadonnées « annonce hôtelière » stockées dans `products.listing_extras` (jsonb).
  * Discriminant : version === 'hotel_v1'
@@ -82,7 +83,7 @@ export function formatHotelPriceLabel(extras: HotelListingExtrasV1 | null): stri
     if (extras.priceOnRequest) return 'Prix sur demande'
     if (extras.priceNegotiable && (!extras.pricePerNight || extras.pricePerNight < 100)) return 'Prix à négocier'
     if (!extras.pricePerNight || extras.pricePerNight < 100) return 'Prix sur demande'
-    return `${new Intl.NumberFormat('fr-FR').format(extras.pricePerNight)} FCFA / nuit`
+    return `${formatNumber(extras.pricePerNight)} FCFA / nuit`
 }
 
 export function getRoomTypeLabel(id: HotelRoomType): string {

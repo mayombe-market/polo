@@ -15,6 +15,7 @@ import {
     markVendorDisputed,
     type VendorPayments,
 } from '@/lib/vendorPaymentDecision'
+import { formatNumber } from '@/lib/formatNumber'
 
 function svc() {
     return createClient(
@@ -120,7 +121,7 @@ export async function notifyVendorsNewOrder(orderId: string): Promise<void> {
         const products = namesOf(itemsOf(order, sid))
         const paymentDeclared = !!entry?.transaction_id
         const title = paymentDeclared
-            ? `💳 Nouvelle commande — vérifiez ${amount.toLocaleString('fr-FR')} F`
+            ? `💳 Nouvelle commande — vérifiez ${formatNumber(amount)} F`
             : '🛍️ Nouvelle commande'
         const body = paymentDeclared
             ? `${customer} · ${products} · ${METHOD_SHORT[method] || method} code ${entry!.transaction_id}. Confirmez si vous avez reçu le paiement.`

@@ -44,6 +44,7 @@ import type { ShopProduct, ShopSeller, OptionGroup, OptionChoice } from './page'
 import type { SelectedOption } from '@/hooks/userCart'
 import { computeIsOpen, formatScheduleText } from '@/lib/shopSchedule'
 import { useIdempotencyKey } from '@/lib/useIdempotencyKey'
+import { formatNumber } from '@/lib/formatNumber'
 
 // ─── Checkout steps ───────────────────────────────────────────────────────────
 
@@ -89,7 +90,7 @@ function getSellerName(s: ShopSeller): string {
 }
 
 function formatPrice(p: number): string {
-    return p.toLocaleString('fr-FR') + ' FCFA'
+    return formatNumber(p) + ' FCFA'
 }
 
 function getPromoPrice(p: ShopProduct): number | null {
@@ -1744,12 +1745,12 @@ export default function ShopClient({ seller, products, averageRating, reviewCoun
                             </div>
 
                             <div className="text-center mb-4">
-                                <span className="text-3xl font-black italic text-orange-500">{grandTotal.toLocaleString('fr-FR')}</span>
+                                <span className="text-3xl font-black italic text-orange-500">{formatNumber(grandTotal)}</span>
                                 <span className="text-[10px] font-black uppercase ml-1 text-slate-400">FCFA</span>
                                 <p className="text-[9px] font-bold text-slate-400 mt-1">
                                     {deliveryMode
-                                        ? `${shopSubtotalValue.toLocaleString('fr-FR')} F articles + ${deliveryFee.toLocaleString('fr-FR')} F livraison`
-                                        : `${shopSubtotalValue.toLocaleString('fr-FR')} F articles — livraison à calculer`}
+                                        ? `${formatNumber(shopSubtotalValue)} F articles + ${formatNumber(deliveryFee)} F livraison`
+                                        : `${formatNumber(shopSubtotalValue)} F articles — livraison à calculer`}
                                 </p>
                             </div>
 

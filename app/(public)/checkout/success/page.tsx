@@ -7,6 +7,7 @@ import { useCart } from '@/hooks/userCart'
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
 import { CheckCircle, ShoppingBag, Smartphone, Banknote, Truck, MapPin, Package } from 'lucide-react'
 import { deliveryModeLabel } from '@/lib/vendorDelivery'
+import { formatNumber } from '@/lib/formatNumber'
 
 function SuccessContent() {
     const { clearCart } = useCart()
@@ -74,8 +75,8 @@ function SuccessContent() {
                     {!isPickup && (deliveryFee != null || feeToAgree) && (
                         <p className="text-[10px] font-bold text-slate-400 uppercase ml-8 mt-1">
                             Frais de livraison : {feeToAgree
-                                ? (deliveryFee ? `${deliveryFee.toLocaleString('fr-FR')} FCFA + à convenir avec le vendeur` : 'à convenir avec le vendeur')
-                                : deliveryFee ? `${deliveryFee.toLocaleString('fr-FR')} FCFA` : 'gratuits'}
+                                ? (deliveryFee ? `${formatNumber(deliveryFee)} FCFA + à convenir avec le vendeur` : 'à convenir avec le vendeur')
+                                : deliveryFee ? `${formatNumber(deliveryFee)} FCFA` : 'gratuits'}
                         </p>
                     )}
                 </div>
@@ -88,7 +89,7 @@ function SuccessContent() {
                             <p className="font-black uppercase text-xs text-green-700 dark:text-green-400">Paiement Mobile Money</p>
                         </div>
                         <p className="text-sm text-green-800 dark:text-green-300 leading-relaxed">
-                            Envoyez <strong>{orderTotal ? orderTotal.toLocaleString('fr-FR') : '...'} FCFA</strong> au
+                            Envoyez <strong>{orderTotal ? formatNumber(orderTotal) : '...'} FCFA</strong> au
                             <strong> 06 938 71 69</strong> via MTN MoMo ou Airtel Money.
                         </p>
                         <p className="text-[10px] font-bold text-green-600 uppercase tracking-widest">
@@ -102,7 +103,7 @@ function SuccessContent() {
                             <p className="font-black uppercase text-xs text-amber-700 dark:text-amber-400">Paiement à la livraison</p>
                         </div>
                         <p className="text-sm text-amber-800 dark:text-amber-300 leading-relaxed">
-                            Préparez <strong>{orderTotal ? orderTotal.toLocaleString('fr-FR') : '...'} FCFA</strong> en espèces. Le vendeur doit d&apos;abord accepter votre commande.
+                            Préparez <strong>{orderTotal ? formatNumber(orderTotal) : '...'} FCFA</strong> en espèces. Le vendeur doit d&apos;abord accepter votre commande.
                         </p>
                         {deliveryCode && (
                             <div className="bg-white dark:bg-amber-900/30 rounded-2xl p-4 border border-amber-300 dark:border-amber-700/50">
@@ -124,7 +125,7 @@ function SuccessContent() {
                             <p className="font-black uppercase text-xs text-orange-700 dark:text-orange-400">Commande enregistrée</p>
                         </div>
                         <p className="text-sm text-orange-800 dark:text-orange-300 leading-relaxed">
-                            Préparez <strong>{orderTotal ? orderTotal.toLocaleString('fr-FR') : '...'} FCFA</strong> en espèces pour le livreur.
+                            Préparez <strong>{orderTotal ? formatNumber(orderTotal) : '...'} FCFA</strong> en espèces pour le livreur.
                         </p>
                     </div>
                 )}

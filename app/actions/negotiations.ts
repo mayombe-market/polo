@@ -4,6 +4,7 @@ import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { sendNegotiationResponseEmail } from '@/app/actions/emails'
 import { createNotification } from '@/app/actions/notifications'
+import { formatNumber } from '@/lib/formatNumber'
 
 async function getSupabase() {
     const cookieStore = await cookies()
@@ -85,7 +86,7 @@ export async function sendNegotiationOffer(input: {
     if (error) return { error: error.message }
 
     // Notifier le vendeur
-    createNotification(dbProduct.seller_id, 'new_negotiation', 'Nouvelle offre', `${buyer?.full_name || 'Un acheteur'} propose ${input.proposedPrice.toLocaleString('fr-FR')} FCFA`, `/account/dashboard?tab=negotiations`).catch(() => {})
+    createNotification(dbProduct.seller_id, 'new_negotiation', 'Nouvelle offre', `${buyer?.full_name || 'Un acheteur'} propose ${formatNumber(input.proposedPrice)} FCFA`, `/account/dashboard?tab=negotiations`).catch(() => {})
 
     return { success: true, negotiationId: negotiation?.id }
 }
@@ -140,7 +141,7 @@ export async function respondToNegotiation(input: {
 
     // Notifier l'acheteur
     const statusText = input.response === 'accepte' ? 'acceptée' : 'refusée'
-    createNotification(negotiation.buyer_id, 'negotiation_response', `Offre ${statusText}`, `Votre offre de ${negotiation.proposed_price.toLocaleString('fr-FR')} FCFA a été ${statusText}.`, `/account/dashboard?tab=negotiations`).catch(() => {})
+    createNotification(negotiation.buyer_id, 'negotiation_response', `Offre ${statusText}`, `Votre offre de ${formatNumber(negotiation.proposed_price)} FCFA a été ${statusText}.`, `/account/dashboard?tab=negotiations`).catch(() => {})
 
     return { success: true }
 }

@@ -5,8 +5,9 @@ import { adminGetDisputes, adminAcceptDispute, adminRejectDispute } from '@/app/
 import { Loader2, RefreshCw, AlertTriangle, CheckCircle2, XCircle, Clock, X, ChevronLeft, ChevronRight } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatAdminDateTime } from '@/lib/formatDateTime'
+import { formatNumber } from '@/lib/formatNumber'
 
-const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n)
+const fmt = (n: number) => formatNumber(n)
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; icon: React.ReactNode }> = {
     pending:  { label: 'En attente', color: 'text-amber-600',  bg: 'bg-amber-50 dark:bg-amber-900/20',  icon: <Clock size={11} /> },

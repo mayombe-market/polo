@@ -65,6 +65,7 @@ import { uploadImage, uploadImages } from '@/lib/uploadImage'
 import ProductPhotosEditor, { newPhotoKey, type EditablePhoto } from '@/app/components/ProductPhotosEditor'
 import VendorAnalyticsDashboard from '@/app/components/VendorAnalyticsDashboard'
 import VendorReputationDashboard from '@/app/components/VendorReputationDashboard'
+import { formatNumber } from '@/lib/formatNumber'
 
 const AddProductForm = dynamic(() => import('./AddProductForm').then(mod => mod.default || mod), {
     loading: () => <div className="p-10 text-center font-bold italic text-green-600">Chargement du formulaire...</div>,
@@ -582,7 +583,7 @@ export default function DashboardClient({ products: initialProducts, profile, us
         const deliveryLabel = orderDeliverySummary(updated, user.id)
 
         if (updated.status === 'confirmed') {
-            const desc = `${productNames} · ${deliveryLabel} · ${updated.total_amount?.toLocaleString('fr-FR')} FCFA`
+            const desc = `${productNames} · ${deliveryLabel} · ${formatNumber(updated.total_amount)} FCFA`
             toast.success(`Commande confirmée — ${updated.customer_name} !`, { description: desc, duration: 10000 })
             sendNotification(`Commande confirmée — ${deliveryLabel}`, `${productNames} · ${updated.customer_name}`)
         }
@@ -600,7 +601,7 @@ export default function DashboardClient({ products: initialProducts, profile, us
         if (!user?.id) return
         const newNeg = payload.new as any
         setNegotiations(prev => [newNeg, ...prev])
-        const desc = `${newNeg.buyer_name || 'Client'} propose ${newNeg.proposed_price?.toLocaleString('fr-FR')} FCFA`
+        const desc = `${newNeg.buyer_name || 'Client'} propose ${formatNumber(newNeg.proposed_price)} FCFA`
         toast.success('Nouvelle offre de négociation !', { description: desc })
         sendNotification('Nouvelle offre !', desc)
     }, [user?.id])
@@ -1465,7 +1466,7 @@ export default function DashboardClient({ products: initialProducts, profile, us
                                     </div>
                                     <div style={{ textAlign: "right" }}>
                                         <div style={{ color: planObj.color, fontSize: 28, fontWeight: 900, lineHeight: 1 }}>
-                                            {new Intl.NumberFormat("fr-FR").format(price)} F
+                                            {formatNumber(price)} F
                                         </div>
                                         <div style={{ color: "#666", fontSize: 12, marginTop: 2 }}>{billingLabel}</div>
                                     </div>
@@ -1608,7 +1609,7 @@ export default function DashboardClient({ products: initialProducts, profile, us
 // =====================================================================
 function DashboardHome({ user, profile, orders, followerCount, totalRevenue, totalViews, totalOrders, productCount, copied, onCopyLink, onNavigate, getStatusDetails, currentPlan, maxProducts, isApproachingLimit, isAtLimit, isExpired, isGrace, subscriptionStatus, daysRemaining, totalDays, onUpgrade }: any) {
     const stats = [
-        { label: 'Revenus', value: `${totalRevenue.toLocaleString('fr-FR')} F`, icon: TrendingUp, color: 'text-green-600', bg: 'bg-green-50 dark:bg-green-900/20' },
+        { label: 'Revenus', value: `${formatNumber(totalRevenue)} F`, icon: TrendingUp, color: 'text-green-600', bg: 'bg-green-50 dark:bg-green-900/20' },
         { label: 'Commandes', value: totalOrders, icon: ShoppingCart, color: 'text-blue-600', bg: 'bg-blue-50 dark:bg-blue-900/20' },
         { label: 'Produits', value: productCount || 0, icon: Package, color: 'text-orange-500', bg: 'bg-orange-50 dark:bg-orange-900/20' },
         { label: 'Vues', value: totalViews, icon: Eye, color: 'text-purple-600', bg: 'bg-purple-50 dark:bg-purple-900/20' },
@@ -1709,7 +1710,7 @@ function DashboardHome({ user, profile, orders, followerCount, totalRevenue, tot
                                         </div>
                                     </div>
                                     <div className="text-right">
-                                        <p className="text-sm font-black text-green-600">{(order.vendor_payout || Math.round((order.total_amount || 0) * 0.9))?.toLocaleString('fr-FR')} F</p>
+                                        <p className="text-sm font-black text-green-600">{formatNumber(order.vendor_payout || Math.round((order.total_amount || 0) * 0.9))} F</p>
                                         <span className={`text-[8px] font-black uppercase px-2 py-0.5 rounded-full ${statusInfo.style}`}>{statusInfo.label}</span>
                                     </div>
                                 </div>
@@ -2004,7 +2005,7 @@ function ProductsList({ products, onAdd, onEdit, onDelete, deleting, isAtLimit, 
                                 <p className="text-[10px] text-slate-400 font-bold uppercase mt-1">{p.category}</p>
                                 <div className="flex items-center justify-between mt-4">
                                     <span className="text-lg font-black text-green-600">
-                                        {p.price?.toLocaleString('fr-FR')} <small className="text-[10px]">FCFA</small>
+                                        {formatNumber(p.price)} <small className="text-[10px]">FCFA</small>
                                     </span>
                                     <div className="flex gap-2">
                                         {/* Bouton Promo */}
@@ -2098,8 +2099,8 @@ function ProductsList({ products, onAdd, onEdit, onDelete, deleting, isAtLimit, 
                                 ))}
                             </div>
                             <p className="text-xs text-slate-400 mt-2">
-                                Prix promo : <span className="font-black text-red-500">{Math.round(promoProduct.price * (1 - promoPercentage / 100)).toLocaleString('fr-FR')} FCFA</span>
-                                <span className="text-slate-300 ml-2 line-through">{promoProduct.price?.toLocaleString('fr-FR')} FCFA</span>
+                                Prix promo : <span className="font-black text-red-500">{formatNumber(Math.round(promoProduct.price * (1 - promoPercentage / 100)))} FCFA</span>
+                                <span className="text-slate-300 ml-2 line-through">{formatNumber(promoProduct.price)} FCFA</span>
                             </p>
                         </div>
 
@@ -2336,7 +2337,7 @@ function OrdersPage({
                                             <CloudinaryImage src={item.img || '/placeholder-image.svg'} alt={item.name || ''} width={40} height={40} className="w-10 h-10 object-cover rounded-xl" />
                                             <div className="flex-1">
                                                 <h3 className="text-xs font-black uppercase italic dark:text-white leading-tight">{item.name}</h3>
-                                                <p className="text-[10px] font-bold text-green-600">{item.price?.toLocaleString('fr-FR')} F x {item.quantity}</p>
+                                                <p className="text-[10px] font-bold text-green-600">{formatNumber(item.price)} F x {item.quantity}</p>
                                             </div>
                                         </div>
                                     ))}
@@ -2356,7 +2357,7 @@ function OrdersPage({
                                     </div>
                                     <div className="flex items-center gap-2 flex-wrap">
                                         <span className="text-lg font-black text-green-600">
-                                            {(order.vendor_payout || Math.round((order.total_amount || 0) * 0.9))?.toLocaleString('fr-FR')} F
+                                            {formatNumber(order.vendor_payout || Math.round((order.total_amount || 0) * 0.9))} F
                                         </span>
                                         {/* COD : Accepter / Refuser si commande en attente */}
                                         {FEATURES.cashOnDelivery && order.payment_method === 'cash' && order.status === 'pending' && (
@@ -2447,7 +2448,7 @@ function OrdersPage({
 // STATS PAGE
 // =====================================================================
 function StatsPage({ orders, products, followerCount }: { orders: any[]; products: any[]; followerCount: number }) {
-    const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n)
+    const fmt = (n: number) => formatNumber(n)
 
     // Revenue by month (last 6 months)
     const monthlyData = (() => {
@@ -2647,7 +2648,7 @@ function StatsPage({ orders, products, followerCount }: { orders: any[]; product
 // WALLET PAGE
 // =====================================================================
 function WalletPage({ orders, currentVendorId }: { orders: any[]; currentVendorId: string }) {
-    const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n)
+    const fmt = (n: number) => formatNumber(n)
 
     const paidOrders = orders.filter(o => o.payout_status === 'paid')
     const pendingOrders = orders.filter(o => o.status === 'delivered' && o.payout_status === 'pending')
@@ -3565,12 +3566,12 @@ function NegotiationsPage({ negotiations, negotiationsLoading, negotiationsError
                                         <div className="flex items-center gap-4 mb-3">
                                             <div>
                                                 <p className="text-[9px] font-black uppercase text-slate-400">Prix initial</p>
-                                                <p className="text-sm font-black text-slate-500 line-through">{neg.initial_price?.toLocaleString('fr-FR')} F</p>
+                                                <p className="text-sm font-black text-slate-500 line-through">{formatNumber(neg.initial_price)} F</p>
                                             </div>
                                             <div className="text-orange-500 font-black text-lg">→</div>
                                             <div>
                                                 <p className="text-[9px] font-black uppercase text-orange-500">Offre (-{discount}%)</p>
-                                                <p className="text-lg font-black text-orange-500">{neg.proposed_price?.toLocaleString('fr-FR')} F</p>
+                                                <p className="text-lg font-black text-orange-500">{formatNumber(neg.proposed_price)} F</p>
                                             </div>
                                         </div>
 

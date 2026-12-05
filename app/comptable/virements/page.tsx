@@ -7,8 +7,9 @@ import { safeGetUser } from '@/lib/supabase-utils'
 import { Loader2, Building2, Plus, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatAdminDateTime } from '@/lib/formatDateTime'
+import { formatNumber } from '@/lib/formatNumber'
 
-const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n)
+const fmt = (n: number) => formatNumber(n)
 
 export default function VirementsPage() {
     const [transfers, setTransfers] = useState<any[]>([])

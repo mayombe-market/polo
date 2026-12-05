@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { formatOrderNumber } from '@/lib/formatOrderNumber'
 import { saveDeliveryLocation } from '@/app/actions/orders'
+import { formatNumber } from '@/lib/formatNumber'
 
 interface OrderConfirmedStepProps {
     orderData: any
@@ -310,7 +311,7 @@ export default function OrderConfirmedStep({ orderData, type, onClose }: OrderCo
                         </div>
                         <div className="flex justify-between text-[10px] font-bold">
                             <span className="text-slate-400">Montant</span>
-                            <span className="text-orange-500 font-black">{(orderData.total_amount || 0).toLocaleString('fr-FR')} FCFA</span>
+                            <span className="text-orange-500 font-black">{formatNumber(orderData.total_amount || 0)} FCFA</span>
                         </div>
                         {orderData.city && (
                             <div className="flex justify-between text-[10px] font-bold">
@@ -337,7 +338,7 @@ export default function OrderConfirmedStep({ orderData, type, onClose }: OrderCo
                         {orderData.delivery_fee != null && (
                             <div className="flex justify-between text-[10px] font-bold">
                                 <span className="text-slate-400">Frais de livraison</span>
-                                <span>{(orderData.delivery_fee || 0).toLocaleString('fr-FR')} FCFA</span>
+                                <span>{formatNumber(orderData.delivery_fee || 0)} FCFA</span>
                             </div>
                         )}
                     </div>

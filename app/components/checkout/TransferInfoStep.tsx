@@ -2,6 +2,7 @@
 
 import { getAdminPaymentNumber } from '@/lib/adminPaymentConfig'
 import { profileCityToCheckoutDisplay, normalizeToServiceCityCode } from '@/lib/deliveryLocation'
+import { formatNumber } from '@/lib/formatNumber'
 
 const PAYMENT_META: Record<
     string,
@@ -104,7 +105,7 @@ export default function TransferInfoStep({
             {/* Montant */}
             <div className="bg-slate-50 dark:bg-slate-800 rounded-2xl p-5 text-center mb-5 border border-slate-200 dark:border-slate-700">
                 <p className="text-[9px] font-black uppercase text-slate-400 tracking-[0.2em] mb-1">Montant à envoyer</p>
-                <p className="text-2xl font-black italic text-orange-500">{total.toLocaleString('fr-FR')} FCFA</p>
+                <p className="text-2xl font-black italic text-orange-500">{formatNumber(total)} FCFA</p>
             </div>
 
             {/* Avertissement */}

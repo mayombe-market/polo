@@ -13,6 +13,7 @@ import {
 import { buyerDismissPaymentNotice, buyerUpdatePendingTransactionId } from '@/app/actions/orders'
 import { toast } from 'sonner'
 import StepIndicator from '@/app/components/checkout/StepIndicator'
+import { formatNumber } from '@/lib/formatNumber'
 
 type Props = {
     order: {
@@ -132,7 +133,7 @@ export default function BuyerPaymentNoticeModal({ order, onCloseResolved }: Prop
 
                 {/* Prix — même bloc que le checkout */}
                 <div className="text-center mb-4">
-                    <span className="text-3xl font-black italic text-orange-500">{total.toLocaleString('fr-FR')}</span>
+                    <span className="text-3xl font-black italic text-orange-500">{formatNumber(total)}</span>
                     <span className="text-[10px] font-black uppercase ml-1 text-slate-400">FCFA</span>
                     <p className="text-[9px] font-bold text-slate-400 mt-0.5">{formatOrderNumber(order)}</p>
                 </div>
@@ -244,7 +245,7 @@ export default function BuyerPaymentNoticeModal({ order, onCloseResolved }: Prop
                                         <p className="text-[9px] font-black uppercase text-slate-400 tracking-[0.2em] mb-1">
                                             {methodLabel} — montant à envoyer
                                         </p>
-                                        <p className="text-2xl font-black italic text-orange-500">{total.toLocaleString('fr-FR')} FCFA</p>
+                                        <p className="text-2xl font-black italic text-orange-500">{formatNumber(total)} FCFA</p>
                                     </div>
                                 </>
                             )}

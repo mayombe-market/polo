@@ -18,6 +18,7 @@ import { useAuth } from '@/hooks/useAuth'
 import BecomeVendorCta from '@/app/components/BecomeVendorCta'
 import { useRealtime } from '@/hooks/useRealtime'
 import { isHiddenCategory } from '@/lib/hiddenCategories'
+import { applyDarkMode } from '@/lib/theme'
 
 export default function Header() {
     const { user, profile, supabase } = useAuth()
@@ -63,8 +64,8 @@ export default function Header() {
 
     useEffect(() => {
         const savedMode = localStorage.getItem('darkMode')
-        // Dark mode par défaut si aucune préférence sauvegardée
-        const prefersDark = savedMode === null ? true : savedMode === 'true'
+        // Mode clair par défaut ; sombre seulement si le visiteur l'a choisi
+        const prefersDark = savedMode === 'true'
         setIsDarkMode(prefersDark)
         if (prefersDark) document.documentElement.classList.add('dark')
         else document.documentElement.classList.remove('dark')
@@ -73,9 +74,7 @@ export default function Header() {
     const toggleDarkMode = () => {
         const newMode = !isDarkMode
         setIsDarkMode(newMode)
-        localStorage.setItem('darkMode', String(newMode))
-        if (newMode) document.documentElement.classList.add('dark')
-        else document.documentElement.classList.remove('dark')
+        applyDarkMode(newMode)
     }
 
     // Load notification count when user changes

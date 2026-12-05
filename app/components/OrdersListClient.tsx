@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { formatOrderNumber } from '@/lib/formatOrderNumber'
 import { useRealtime } from '@/hooks/useRealtime'
 import { updateOrderStatus as serverUpdateStatus, cancelOrderByVendor } from '@/app/actions/orders'
+import { formatNumber } from '@/lib/formatNumber'
 
 export default function OrdersListClient({ initialOrders, currentVendorId }: { initialOrders: any[], currentVendorId: string }) {
     const [orders, setOrders] = useState(initialOrders)
@@ -51,7 +52,7 @@ export default function OrdersListClient({ initialOrders, currentVendorId }: { i
             setOrders(prev => [newOrder, ...prev])
             playOrderSound()
             toast.success('🛍️ Nouvelle commande !', {
-                description: `${newOrder.customer_name} · ${newOrder.total_amount?.toLocaleString('fr-FR')} FCFA`,
+                description: `${newOrder.customer_name} · ${formatNumber(newOrder.total_amount)} FCFA`,
                 duration: 10000,
             })
         }
@@ -68,7 +69,7 @@ export default function OrdersListClient({ initialOrders, currentVendorId }: { i
             if (updated.status !== 'pending') {
                 playOrderSound()
                 toast.success('✅ Commande confirmée !', {
-                    description: `${updated.customer_name} · ${updated.total_amount?.toLocaleString('fr-FR')} FCFA`,
+                    description: `${updated.customer_name} · ${formatNumber(updated.total_amount)} FCFA`,
                     duration: 10000,
                 })
                 return [updated, ...prev]
@@ -229,7 +230,7 @@ export default function OrdersListClient({ initialOrders, currentVendorId }: { i
                                                 <CloudinaryImage src={item.img || '/placeholder-image.svg'} alt={item.name || ''} width={48} height={48} className="w-12 h-12 object-cover rounded-xl" />
                                                 <div className="flex-1">
                                                     <h3 className="text-xs font-black uppercase italic dark:text-white leading-tight">{item.name}</h3>
-                                                    <p className="text-[10px] font-bold text-green-600 mt-1">{item.price?.toLocaleString('fr-FR')} F x {item.quantity}</p>
+                                                    <p className="text-[10px] font-bold text-green-600 mt-1">{formatNumber(item.price)} F x {item.quantity}</p>
                                                 </div>
                                             </div>
                                         ))}
@@ -248,7 +249,7 @@ export default function OrdersListClient({ initialOrders, currentVendorId }: { i
                                     <div className="text-center sm:text-left w-full sm:w-auto">
                                         <p className="text-[8px] font-black uppercase text-slate-400 leading-none">Votre part</p>
                                         <p className="font-black italic text-2xl tracking-tighter text-slate-900 dark:text-white">
-                                            {(order.vendor_payout || order.total_amount || 0)?.toLocaleString('fr-FR')} <small className="text-[10px] tracking-normal">FCFA</small>
+                                            {formatNumber(order.vendor_payout || order.total_amount || 0)} <small className="text-[10px] tracking-normal">FCFA</small>
                                         </p>
                                         {order.payout_status === 'paid' && (
                                             <span className="text-[8px] font-black uppercase text-green-600 bg-green-100 px-2 py-0.5 rounded-full">Versé</span>

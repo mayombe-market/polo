@@ -35,6 +35,7 @@ import {
 import CompleteProfileGateModal from '@/app/components/CompleteProfileGateModal'
 import { isBuyerProfileCompleteForOrder } from '@/lib/buyerProfileGate'
 import { getSellerCityForPayment } from '@/lib/adminPaymentConfig'
+import { formatNumber } from '@/lib/formatNumber'
 
 type Step =
     | 'location'
@@ -486,7 +487,7 @@ export default function CartPage() {
                                             </div>
                                         )}
 
-                                        <p className="text-orange-500 font-black text-xl mb-3">{(item.price * item.quantity).toLocaleString('fr-FR')} FCFA</p>
+                                        <p className="text-orange-500 font-black text-xl mb-3">{formatNumber(item.price * item.quantity)} FCFA</p>
 
                                         {/* Contrôles Quantité */}
                                         <div className="flex items-center gap-4">
@@ -534,13 +535,13 @@ export default function CartPage() {
                                 <div className="space-y-4 mb-8">
                                     <div className="flex justify-between text-slate-500 dark:text-slate-400 font-bold">
                                         <span>Articles ({itemCount})</span>
-                                        <span>{total.toLocaleString('fr-FR')} FCFA</span>
+                                        <span>{formatNumber(total)} FCFA</span>
                                     </div>
                                     <div className="flex justify-between text-slate-500 dark:text-slate-400 font-bold">
                                         <span>Livraison</span>
                                         {deliveryMode ? (
                                             <span className="text-slate-700 dark:text-slate-200 text-right text-xs font-black">
-                                                {deliveryFee.toLocaleString('fr-FR')} FCFA
+                                                {formatNumber(deliveryFee)} FCFA
                                                 <span className="block text-[9px] font-bold text-slate-400 normal-case">
                                                     {deliveryMode === 'inter_urban'
                                                         ? 'Inter-ville'
@@ -555,7 +556,7 @@ export default function CartPage() {
                                     </div>
                                     <div className="border-t dark:border-slate-700 pt-4 flex justify-between items-end">
                                         <span className="font-black uppercase italic text-sm dark:text-slate-300">Total</span>
-                                        <span className="font-black text-3xl text-black dark:text-white leading-none">{grandTotal.toLocaleString('fr-FR')} FCFA</span>
+                                        <span className="font-black text-3xl text-black dark:text-white leading-none">{formatNumber(grandTotal)} FCFA</span>
                                     </div>
                                     {!deliveryMode && (
                                         <p className="text-[9px] text-slate-400 font-bold text-center leading-tight">
@@ -618,14 +619,14 @@ export default function CartPage() {
 
                         {/* Total */}
                         <div className="text-center mb-4">
-                            <span className="text-3xl font-black italic text-orange-500">{grandTotal.toLocaleString('fr-FR')}</span>
+                            <span className="text-3xl font-black italic text-orange-500">{formatNumber(grandTotal)}</span>
                             <span className="text-[10px] font-black uppercase ml-1 text-slate-400">FCFA</span>
                             <p className="text-[9px] font-bold text-slate-400 mt-1">
                                 {deliveryMode
-                                    ? `${total.toLocaleString('fr-FR')} F articles + ${deliveryFee.toLocaleString('fr-FR')} F ${
+                                    ? `${formatNumber(total)} F articles + ${formatNumber(deliveryFee)} F ${
                                           deliveryMode === 'inter_urban' ? 'livraison inter-ville' : 'livraison'
                                       }`
-                                    : `${total.toLocaleString('fr-FR')} F articles — livraison à calculer`}
+                                    : `${formatNumber(total)} F articles — livraison à calculer`}
                             </p>
                         </div>
 
@@ -700,7 +701,7 @@ export default function CartPage() {
                                             <div key={sid} className="rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
                                                 <div className="bg-slate-50 dark:bg-slate-800/60 px-4 py-2.5 flex items-center justify-between">
                                                     <span className="text-[10px] font-black uppercase text-slate-500">{vn?.shop_name || `Vendeur ${idx + 1}`}</span>
-                                                    <span className="text-xs font-black text-orange-500">{vendorAmount.toLocaleString('fr-FR')} FCFA</span>
+                                                    <span className="text-xs font-black text-orange-500">{formatNumber(vendorAmount)} FCFA</span>
                                                 </div>
                                                 <div className="p-4 space-y-3">
                                                     <div className={`rounded-xl p-4 text-center border ${isAirtel ? 'bg-red-50 dark:bg-red-400/5 border-red-200/60' : 'bg-yellow-50 dark:bg-yellow-400/5 border-yellow-300/40'}`}>

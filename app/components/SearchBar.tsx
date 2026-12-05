@@ -6,6 +6,7 @@ import { Search, X, Clock, TrendingUp, ArrowUpRight } from 'lucide-react'
 import { sanitizeSearchQueryForDisplay } from '@/lib/sanitizeUserDisplay'
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
 import { excludeHiddenCategories } from '@/lib/hiddenCategories'
+import { formatNumber } from '@/lib/formatNumber'
 
 const RECENT_KEY = 'mayombe_recent_searches'
 const MAX_RECENT = 6
@@ -359,7 +360,7 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
                                                     {s.category && <span>{s.category}</span>}
                                                     {s.price != null && s.price > 0 && (
                                                         <span className="font-bold text-orange-500">
-                                                            {s.price.toLocaleString('fr-FR')} FCFA
+                                                            {formatNumber(s.price)} FCFA
                                                         </span>
                                                     )}
                                                 </p>

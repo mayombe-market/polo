@@ -5,8 +5,9 @@ import { getPendingPayouts, getPaidPayouts, markPayoutPaid, saveVendorPayoutPhon
 import { Loader2, Send, CheckCircle, Clock, AlertTriangle, Phone, X, ChevronLeft, ChevronRight, RefreshCw, Copy, Check, ArrowDownUp } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatAdminDateTime } from '@/lib/formatDateTime'
+import { formatNumber } from '@/lib/formatNumber'
 
-const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n)
+const fmt = (n: number) => formatNumber(n)
 
 function daysSince(dateStr: string) {
     return Math.floor((Date.now() - new Date(dateStr).getTime()) / 86400000)

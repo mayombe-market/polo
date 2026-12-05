@@ -5,8 +5,9 @@ import Link from 'next/link'
 import { getFinancialDashboard, getDailyRevenue } from '@/app/actions/comptable'
 import { Loader2, TrendingUp, TrendingDown, Wallet, CreditCard, AlertTriangle, Clock, CheckCircle, Zap } from 'lucide-react'
 import { formatAdminDateTime } from '@/lib/formatDateTime'
+import { formatNumber } from '@/lib/formatNumber'
 
-const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n)
+const fmt = (n: number) => formatNumber(n)
 
 function TrendBadge({ pct }: { pct: number | null }) {
     if (pct === null) return null

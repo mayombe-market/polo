@@ -17,7 +17,7 @@ const inter = Inter({
 })
 
 export const viewport = {
-  themeColor: '#178A4C',
+  themeColor: '#ffffff',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -101,8 +101,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   } catch {}
 
   return (
-    <html lang="fr" className={`${inter.variable} antialiased dark`}>
+    <html lang="fr" className={`${inter.variable} antialiased`} suppressHydrationWarning>
       <head>
+        {/* Thème clair par défaut ; sombre seulement si le visiteur l'a choisi (appliqué avant l'affichage, sans flash). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "try{if(localStorage.getItem('darkMode')==='true'){document.documentElement.classList.add('dark');var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content','#0f172a')}}catch(e){}",
+          }}
+        />
         {/* Préconnexions critiques au LCP : évite 300-600 ms de DNS+TLS
             sur l'image hero (souvent Unsplash ou Supabase Storage). */}
         <link rel="dns-prefetch" href="https://images.unsplash.com" />

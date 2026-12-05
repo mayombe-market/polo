@@ -8,8 +8,9 @@ import { playDeliverySound } from '@/lib/notificationSound'
 import { useRealtime } from '@/hooks/useRealtime'
 import { getLogisticianDeliveries, markPickedUp, markDelivered } from '@/app/actions/deliveries'
 import { useRouter } from 'next/navigation'
+import { formatNumber } from '@/lib/formatNumber'
 
-const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n)
+const fmt = (n: number) => formatNumber(n)
 
 const STATUS_CONFIG: Record<string, { label: string; emoji: string; color: string; bg: string }> = {
     shipped: { label: 'À récupérer', emoji: '📋', color: '#E8A838', bg: 'bg-amber-500/10' },

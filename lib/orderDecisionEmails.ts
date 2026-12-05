@@ -1,5 +1,6 @@
 import { escapeHtml } from '@/lib/escapeHtml'
 import { EMAIL_LOGO, EMAIL_SITE_LINK } from '@/lib/emailBrand'
+import { formatNumber } from '@/lib/formatNumber'
 
 const SITE = 'https://www.mayombe-market.com'
 
@@ -24,7 +25,7 @@ function fmtPhone(raw?: string | null): string | null {
 }
 
 function fcfa(n: number): string {
-    return `${Math.round(n).toLocaleString('fr-FR')} FCFA`
+    return `${formatNumber(Math.round(n))} FCFA`
 }
 
 const DELIVERY_LABEL: Record<string, string> = {

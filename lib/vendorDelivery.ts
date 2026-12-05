@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/formatNumber'
 /**
  * Livraison gérée par le vendeur — source de vérité unique (client + serveur).
  * Fichier pur : aucun import serveur, utilisable dans les composants et les actions.
@@ -149,19 +150,19 @@ export function orderDeliverySummary(
     const mode = order.delivery_mode
     const label = deliveryModeLabel(mode)
     if (mode !== 'vendor_delivery') {
-        return order.delivery_fee && order.delivery_fee > 0 ? `${label} · ${order.delivery_fee.toLocaleString('fr-FR')} F` : label
+        return order.delivery_fee && order.delivery_fee > 0 ? `${label} · ${formatNumber(order.delivery_fee)} F` : label
     }
     const lines = Array.isArray(order.delivery_breakdown) ? (order.delivery_breakdown as BreakdownLine[]) : []
     const line = sellerId ? lines.find(l => l?.seller_id === sellerId) : undefined
     if (line) {
         if (line.to_agree) return `${label} · frais à convenir`
         const fee = line.fee ?? 0
-        const parts = [label, fee > 0 ? `${fee.toLocaleString('fr-FR')} F` : 'gratuite']
-        if (line.km != null) parts.push(`${line.km.toLocaleString('fr-FR')} km`)
+        const parts = [label, fee > 0 ? `${formatNumber(fee)} F` : 'gratuite']
+        if (line.km != null) parts.push(`${formatNumber(line.km)} km`)
         if (line.intercity) parts.push('autre ville')
         return parts.join(' · ')
     }
     const fee = order.delivery_fee ?? 0
-    if (order.delivery_fee_to_agree) return fee > 0 ? `${label} · ${fee.toLocaleString('fr-FR')} F + à convenir` : `${label} · frais à convenir`
-    return `${label} · ${fee > 0 ? `${fee.toLocaleString('fr-FR')} F` : 'gratuite'}`
+    if (order.delivery_fee_to_agree) return fee > 0 ? `${label} · ${formatNumber(fee)} F + à convenir` : `${label} · frais à convenir`
+    return `${label} · ${fee > 0 ? `${formatNumber(fee)} F` : 'gratuite'}`
 }

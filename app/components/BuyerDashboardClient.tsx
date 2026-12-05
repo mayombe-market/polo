@@ -40,6 +40,8 @@ import BuyerPaymentNoticeModal from '@/app/components/BuyerPaymentNoticeModal'
 import { isBuyerPaymentNoticeType } from '@/lib/buyerPaymentNotice'
 import BecomeVendorCta from '@/app/components/BecomeVendorCta'
 import { useRouter } from 'next/navigation'
+import { formatNumber } from '@/lib/formatNumber'
+import { applyDarkMode } from '@/lib/theme'
 
 type Page = 'home' | 'orders' | 'wishlist' | 'cart' | 'following' | 'messages' | 'notifs' | 'addresses' | 'profile' | 'settings'
 
@@ -56,7 +58,7 @@ const MENU: { id: Page; icon: any; label: string }[] = [
     { id: 'settings', icon: Settings, label: 'Paramètres' },
 ]
 
-const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n)
+const fmt = (n: number) => formatNumber(n)
 
 export default function BuyerDashboardClient({ user, profile: initialProfile }: { user: any; profile: any }) {
     const router = useRouter()
@@ -1756,13 +1758,7 @@ function SettingsPage() {
         localStorage.setItem('mayombe_prefs', JSON.stringify(next))
 
         if (key === 'darkMode') {
-            if (value) {
-                document.documentElement.classList.add('dark')
-                localStorage.setItem('theme', 'dark')
-            } else {
-                document.documentElement.classList.remove('dark')
-                localStorage.setItem('theme', 'light')
-            }
+            applyDarkMode(!!value)
         }
 
         toast.success('Préférence mise à jour')

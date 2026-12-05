@@ -3,6 +3,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
+import { formatNumber } from '@/lib/formatNumber'
 
 function svc() {
     return createClient(
@@ -283,7 +284,7 @@ export async function adminGetRecentActivity(limit = 80) {
     for (const o of orders.data || []) {
         items.push({
             id: `order-${o.id}`, type: 'order',
-            title: `Commande — ${(o.total_amount || 0).toLocaleString('fr-FR')} F`,
+            title: `Commande — ${formatNumber(o.total_amount || 0)} F`,
             subtitle: `${o.customer_name || 'Client'} · ${o.customer_city || ''} · ${o.status}`,
             created_at: o.created_at,
             link: '/admin/orders',
@@ -308,7 +309,7 @@ export async function adminGetRecentActivity(limit = 80) {
         const shopName = (p.profiles as any)?.shop_name || ''
         const catParts = [p.category, (p as any).subcategory].filter((s: unknown) => typeof s === 'string' && s.trim())
         const categoryDisplay = catParts.join(' › ')
-        const subtitleParts = [shopName, categoryDisplay, `${(p.price || 0).toLocaleString('fr-FR')} F`].filter(Boolean)
+        const subtitleParts = [shopName, categoryDisplay, `${formatNumber(p.price || 0)} F`].filter(Boolean)
         items.push({
             id: `product-${p.id}`, type: 'product',
             title: `Nouveau produit — ${p.name}`,

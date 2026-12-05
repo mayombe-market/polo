@@ -22,6 +22,7 @@ import { ShoppingBag, Flame, Sparkles, PackageX } from 'lucide-react'
 import LikeButton from './LikeButton'
 import { isPromoActive, getPromoPrice, getPromoTimeRemaining } from '@/lib/promo'
 import { normalizeProductImageUrl } from '@/lib/resolveProductImageUrl'
+import { formatNumber } from '@/lib/formatNumber'
 
 /** Données catalogue telles que renvoyées par Supabase / listes (champs souvent tous présents, parfois retardés). */
 export interface ProductCardProduct {
@@ -244,14 +245,14 @@ function ProductCardInner({
                         {(hasComparePrice || hasPromo) && (
                             <p className="text-[10px] text-stone-400 dark:text-stone-500 line-through leading-none mb-0.5">
                                 {hasComparePrice
-                                    ? `${product.compare_price!.toLocaleString('fr-FR')} FCFA`
-                                    : `${basePrice.toLocaleString('fr-FR')} F`
+                                    ? `${formatNumber(product.compare_price!)} FCFA`
+                                    : `${formatNumber(basePrice)} F`
                                 }
                             </p>
                         )}
                         {/* Prix courant */}
                         <p className="text-[15px] font-black tracking-tight text-amber-700 dark:text-amber-400 leading-none">
-                            {effectivePrice.toLocaleString('fr-FR')}
+                            {formatNumber(effectivePrice)}
                             <span className="text-[10px] font-bold ml-1 text-amber-600 dark:text-amber-500">FCFA</span>
                         </p>
                         {hasPromo && timeRemaining && (

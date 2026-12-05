@@ -33,6 +33,7 @@ import { normalizeToServiceCityCode, type ServiceCityCode } from '@/lib/delivery
 import OrderFollowUp, { ContactLinks } from './OrderFollowUp'
 import { adminGetOrdersContext, type OrdersContext } from '@/app/actions/adminOrderFollowUp'
 import { summarizeResponsiveness, type ResponsivenessSummary } from '@/lib/vendorResponsiveness'
+import { formatNumber } from '@/lib/formatNumber'
 
 const hasVendorPayments = (order: any) =>
     !!order?.vendor_payments && typeof order.vendor_payments === 'object' && Object.keys(order.vendor_payments).length > 0
@@ -276,13 +277,13 @@ export default function AdminOrders() {
         const when = formatAdminDateTime(order.created_at)
         if (order.order_type === 'subscription') {
             toast.info('Nouvel abonnement vendeur', {
-                description: `${order.customer_name} — ${order.total_amount?.toLocaleString('fr-FR')} FCFA · ${when}`,
+                description: `${order.customer_name} — ${formatNumber(order.total_amount)} FCFA · ${when}`,
                 duration: 5000
             })
         } else {
             const productNames = order.items?.map((i: any) => i.name).join(', ') || 'Produit'
             const deliveryLabel = deliveryModeLabel(order.delivery_mode, !!order.delivery_fee_to_agree)
-            const desc = `${order.customer_name} · ${productNames} · ${deliveryLabel} · ${order.total_amount?.toLocaleString('fr-FR')} FCFA · ${when}`
+            const desc = `${order.customer_name} · ${productNames} · ${deliveryLabel} · ${formatNumber(order.total_amount)} FCFA · ${when}`
             playNewOrderSound()
             toast.success('Nouvelle commande !', { description: desc, duration: 10000 })
             sendNotification(`Nouvelle commande — ${deliveryLabel}`, `${productNames} · ${order.customer_name} · ${when}`)
@@ -615,8 +616,8 @@ export default function AdminOrders() {
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     {[
                         { label: 'Commandes actives', val: productOrders.length, icon: <Package size={18} />, color: 'text-slate-600' },
-                        { label: 'CA Total', val: `${totalRevenue.toLocaleString('fr-FR')} F`, icon: <DollarSign size={18} />, color: 'text-green-600' },
-                        ...(FEATURES.commissions ? [{ label: 'Commissions', val: `${totalCommissions.toLocaleString('fr-FR')} F`, icon: <Wallet size={18} />, color: 'text-orange-600' }] : []),
+                        { label: 'CA Total', val: `${formatNumber(totalRevenue)} F`, icon: <DollarSign size={18} />, color: 'text-green-600' },
+                        ...(FEATURES.commissions ? [{ label: 'Commissions', val: `${formatNumber(totalCommissions)} F`, icon: <Wallet size={18} />, color: 'text-orange-600' }] : []),
                         { label: 'Versements en attente', val: pendingPayouts, icon: <Clock size={18} />, color: 'text-amber-600' },
                     ].map((stat, i) => (
                         <div key={i} className="bg-white dark:bg-slate-900 p-6 rounded-[2rem] border border-slate-100 dark:border-slate-800">
@@ -847,7 +848,7 @@ export default function AdminOrders() {
                                                                             .join(' · ')}
                                                                     </p>
                                                                 )}
-                                                                <p className="text-[10px] font-bold text-green-600 mt-1">{item.price?.toLocaleString('fr-FR')} F × {item.quantity}</p>
+                                                                <p className="text-[10px] font-bold text-green-600 mt-1">{formatNumber(item.price)} F × {item.quantity}</p>
                                                             </div>
                                                         </div>
                                                     ))}
@@ -913,7 +914,7 @@ export default function AdminOrders() {
                                                                 </div>
                                                                 <div className="flex justify-between text-[10px] font-bold border-t border-blue-200 dark:border-blue-800 pt-2">
                                                                     <span className="text-slate-600">Montant abonnement</span>
-                                                                    <span className="font-black text-blue-600">{(order.total_amount || 0).toLocaleString('fr-FR')} F</span>
+                                                                    <span className="font-black text-blue-600">{formatNumber(order.total_amount || 0)} F</span>
                                                                 </div>
                                                             </div>
                                                             {order.status === 'confirmed' && (
@@ -928,23 +929,23 @@ export default function AdminOrders() {
                                                             <div className="space-y-2">
                                                                 <div className="flex justify-between text-[10px] font-bold">
                                                                     <span className="text-slate-500">Total commande</span>
-                                                                    <span className="font-black">{(order.total_amount || 0).toLocaleString('fr-FR')} F</span>
+                                                                    <span className="font-black">{formatNumber(order.total_amount || 0)} F</span>
                                                                 </div>
                                                                 {order.delivery_fee > 0 && (
                                                                     <div className="flex justify-between text-[10px] font-bold">
                                                                         <span className="text-slate-500">↳ dont livraison</span>
-                                                                        <span className="font-black text-slate-400">{(order.delivery_fee || 0).toLocaleString('fr-FR')} F</span>
+                                                                        <span className="font-black text-slate-400">{formatNumber(order.delivery_fee || 0)} F</span>
                                                                     </div>
                                                                 )}
                                                                 {FEATURES.commissions && (
                                                                 <div className="flex justify-between text-[10px] font-bold">
                                                                     <span className="text-orange-500">Commission ({Math.round((order.commission_rate || 0.10) * 100)}%)</span>
-                                                                    <span className="font-black text-orange-500">{commission.toLocaleString('fr-FR')} F</span>
+                                                                    <span className="font-black text-orange-500">{formatNumber(commission)} F</span>
                                                                 </div>
                                                                 )}
                                                                 <div className="flex justify-between text-[10px] font-bold border-t border-slate-200 dark:border-slate-700 pt-2">
                                                                     <span className="text-slate-600">Part vendeur</span>
-                                                                    <span className="font-black">{vendorPayout.toLocaleString('fr-FR')} F</span>
+                                                                    <span className="font-black">{formatNumber(vendorPayout)} F</span>
                                                                 </div>
                                                             </div>
                                                         </div>
@@ -1152,7 +1153,7 @@ export default function AdminOrders() {
                                                             className="flex-1 bg-green-600 text-white px-6 py-4 rounded-2xl font-black uppercase italic text-[10px] flex items-center justify-center gap-2 hover:bg-green-700 transition-all shadow-lg shadow-green-600/20 disabled:opacity-50"
                                                         >
                                                             {updating === order.id ? <Loader2 size={14} className="animate-spin" /> : <Wallet size={14} />}
-                                                            Libérer les fonds ({vendorPayout.toLocaleString('fr-FR')} F)
+                                                            Libérer les fonds ({formatNumber(vendorPayout)} F)
                                                         </button>
                                                     ) : (
                                                         <div className="flex-1 bg-amber-50 dark:bg-amber-900/20 border-2 border-amber-200 dark:border-amber-800 px-6 py-4 rounded-2xl flex items-center justify-center gap-3">
@@ -1335,7 +1336,7 @@ export default function AdminOrders() {
                                                     <p className="text-[8px] font-black uppercase text-slate-400 mb-2 tracking-[0.2em]">Articles</p>
                                                     {(order.items || []).slice(0, 3).map((item: any, idx: number) => (
                                                         <p key={idx} className="text-[10px] font-bold text-slate-600 dark:text-slate-300">
-                                                            {item.name} × {item.quantity} — {(item.price || 0).toLocaleString('fr-FR')} F
+                                                            {item.name} × {item.quantity} — {formatNumber(item.price || 0)} F
                                                         </p>
                                                     ))}
                                                     {(order.items || []).length > 3 && (
@@ -1347,7 +1348,7 @@ export default function AdminOrders() {
                                             {/* RÉSUMÉ FINANCIER */}
                                             <div className="flex items-center justify-between p-4 rounded-2xl bg-white dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700 mb-4">
                                                 <span className="text-[10px] font-black uppercase text-slate-500">Total commande</span>
-                                                <span className="font-black text-slate-700 dark:text-slate-200">{(order.total_amount || 0).toLocaleString('fr-FR')} F</span>
+                                                <span className="font-black text-slate-700 dark:text-slate-200">{formatNumber(order.total_amount || 0)} F</span>
                                             </div>
 
                                             {/* ACTION : Restaurer */}

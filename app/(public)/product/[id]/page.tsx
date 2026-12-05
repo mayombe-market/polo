@@ -40,6 +40,7 @@ import {
 import RealEstateListingDetails from '@/app/components/RealEstateListingDetails'
 import ProductDetailSkeleton from '@/app/components/skeletons/ProductDetailSkeleton'
 import { parseProductDetails } from '@/lib/productDetails'
+import ReportProblem from '@/app/components/ReportProblem'
 import ReviewForm from '@/app/components/ReviewForm'
 import { isHiddenCategory } from '@/lib/hiddenCategories'
 import { formatNumber } from '@/lib/formatNumber'
@@ -927,6 +928,15 @@ export default function ProductDetailPage() {
                             </span>
                         </div>
                     )}
+
+                    {/* Signaler ce produit */}
+                    <div className="mb-4">
+                        <ReportProblem
+                            productId={product.id}
+                            label="Signaler ce produit"
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-orange-500 underline underline-offset-2 cursor-pointer"
+                        />
+                    </div>
 
                     {/* Promo banner */}
                     {hasPromo && (

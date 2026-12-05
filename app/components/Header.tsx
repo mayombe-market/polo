@@ -19,6 +19,7 @@ import BecomeVendorCta from '@/app/components/BecomeVendorCta'
 import { useRealtime } from '@/hooks/useRealtime'
 import { isHiddenCategory } from '@/lib/hiddenCategories'
 import { applyDarkMode } from '@/lib/theme'
+import ReportProblem from '@/app/components/ReportProblem'
 
 export default function Header() {
     const { user, profile, supabase } = useAuth()
@@ -386,6 +387,11 @@ export default function Header() {
                         <span className="text-lg">📖</span>
                         <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Guide Vendeur</span>
                     </Link>
+
+                    <ReportProblem
+                        label="Signaler un problème / Donner votre avis"
+                        className="w-full flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors text-sm font-medium text-gray-700 dark:text-gray-300 text-left cursor-pointer"
+                    />
 
                     <Link href="/orders" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors no-underline">
                         <span className="text-lg">📦</span>

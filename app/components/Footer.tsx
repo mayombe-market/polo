@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import ReportProblem from '@/app/components/ReportProblem'
 import { SYSTEM_FONT_STACK } from '@/lib/systemFontStack'
 import { MtnMomoLogo, AirtelMoneyLogo } from '@/app/components/MobileMoneyBranding'
 import { BadgeCheck, Smartphone, Tag, Banknote, Mail, MapPin, Heart } from 'lucide-react'
@@ -192,6 +193,11 @@ export default function Footer() {
                         <Banknote size={12} color="#888" strokeWidth={1.75} /> Cash à la livraison
                     </span>
                 </div>
+            </div>
+
+            {/* ── Signaler un problème / avis ── */}
+            <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px 22px', display: 'flex', justifyContent: 'center' }}>
+                <ReportProblem className="inline-flex items-center gap-2 rounded-full border border-amber-500/40 bg-amber-500/10 px-5 py-2.5 text-[13px] font-bold text-amber-400 hover:bg-amber-500/20 transition-colors cursor-pointer" />
             </div>
 
             {/* ── Bas de page ── */}

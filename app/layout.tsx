@@ -9,6 +9,8 @@ import DiagnosticsListener from '@/app/components/DiagnosticsListener'
 import GtmDeferred from '@/app/components/GtmDeferred'
 import OnlineRefresh from '@/app/components/OnlineRefresh'
 import RecentOrdersWidget from '@/app/components/RecentOrdersWidget'
+import NavigationProgress from '@/app/components/NavigationProgress'
+import { Suspense } from 'react'
 
 const inter = Inter({
   subsets: ['latin'],
@@ -140,6 +142,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
         {/* Rechargement automatique au retour en ligne après coupure réseau */}
         <OnlineRefresh />
+
+        {/* Barre verte de chargement entre deux pages */}
+        <Suspense fallback={null}>
+          <NavigationProgress />
+        </Suspense>
 
         {/* CONTENU DE LA PAGE */}
         <AuthProvider>

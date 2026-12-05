@@ -4,11 +4,13 @@ import { useLayoutEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { getProductPreview, type ProductPreview } from '@/lib/productPreview'
 import { formatNumber } from '@/lib/formatNumber'
+import { signalPageBusy } from '@/app/components/NavigationProgress'
 
 /**
  * Écran d'attente de la fiche produit.
  * - Si on vient d'une carte produit : photo, nom et prix s'affichent tout de suite (lib/productPreview).
- * - Sinon (lien direct) : silhouette de la page avec le logo au centre de la photo.
+ * - Sinon (lien direct) : silhouette de la page.
+ * Dans les deux cas : rond qui tourne + « Chargement… » sur la photo, et barre verte du haut active.
  */
 export default function ProductDetailSkeleton() {
     const params = useParams<{ id?: string }>()
@@ -17,6 +19,12 @@ export default function ProductDetailSkeleton() {
     useLayoutEffect(() => {
         setPreview(getProductPreview(typeof params?.id === 'string' ? params.id : null))
     }, [params?.id])
+
+    // Garde la barre verte du haut active tant que la fiche se charge
+    useLayoutEffect(() => {
+        signalPageBusy(true)
+        return () => signalPageBusy(false)
+    }, [])
 
     const bar = 'bg-slate-100 dark:bg-slate-800 animate-pulse'
 
@@ -31,15 +39,15 @@ export default function ProductDetailSkeleton() {
                 {preview?.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={preview.image} alt={preview.name} className="absolute inset-0 w-full h-full object-cover" />
-                ) : (
-                    <div className="absolute inset-0 flex items-center justify-center">
+                ) : null}
+                {/* Rond qui tourne + « Chargement… » au centre de la photo */}
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/10" role="status">
+                    <div className="relative w-14 h-14 rounded-full bg-white/90 dark:bg-slate-900/90 shadow-lg flex items-center justify-center">
+                        <span className="absolute inset-1.5 rounded-full border-[3px] border-[#16934E]/20 border-t-[#16934E] border-r-[#F5A524] animate-spin" />
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src="/logo-mark.png" alt="" width={72} height={72} className="w-[72px] h-[72px] animate-pulse opacity-90" />
+                        <img src="/logo-mark.png" alt="" width={24} height={24} className="w-6 h-6 rounded-md" />
                     </div>
-                )}
-                {/* Petite barre de chargement en bas de la photo */}
-                <div className="absolute inset-x-0 bottom-0 h-1 overflow-hidden bg-black/5">
-                    <div className="h-full w-1/3 bg-[#16934E] mm-loading-bar" />
+                    <span className="px-3 py-1 rounded-full bg-white/90 dark:bg-slate-900/90 text-xs font-bold text-slate-700 dark:text-slate-200 shadow">Chargement…</span>
                 </div>
             </div>
 
@@ -79,11 +87,6 @@ export default function ProductDetailSkeleton() {
 
             <div className={`h-14 w-full rounded-2xl ${bar}`} />
 
-            <style>{`
-                @keyframes mmLoadingBar { 0% { transform: translateX(-100%) } 100% { transform: translateX(300%) } }
-                .mm-loading-bar { animation: mmLoadingBar 1.1s ease-in-out infinite; }
-                @media (prefers-reduced-motion: reduce) { .mm-loading-bar { animation: none; width: 100% } }
-            `}</style>
         </div>
     )
 }

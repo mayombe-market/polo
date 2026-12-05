@@ -15,6 +15,7 @@ import { LEGAL_SIGNUP } from '@/lib/legal/termsRoutes'
 import { FEATURES } from '@/lib/featureFlags'
 import { trackBehaviorEvent } from '@/app/actions/behaviorAnalytics'
 import { notifyAdminNewVendorSignup } from '@/app/actions/vendorEmails'
+import { getBuyerInfoForUpgrade, upgradeBuyerToVendor, type BuyerInfoForUpgrade } from '@/app/actions/becomeVendor'
 import { captureAnalyticsContext } from '@/lib/analytics'
 
 // Types de vendeur disponibles — masquer les modules non activés sans supprimer le code
@@ -33,6 +34,21 @@ const COUNTRIES = [
     { code: 'CM', name: 'Cameroun', flag: '🇨🇲', dial: '+237', maxDigits: 9, placeholder: 'XXX XXX XXX', enabled: false },
     { code: 'SN', name: 'Sénégal', flag: '🇸🇳', dial: '+221', maxDigits: 9, placeholder: 'XX XXX XXXX', enabled: false },
 ] as const
+
+/** « +242061234567 » → « 061234567 » (9 chiffres) ; '' si invalide. */
+function congoLocalDigits(phone: string | null | undefined): string {
+    let d = String(phone || '').replace(/\D/g, '')
+    if (d.startsWith('00242')) d = d.slice(5)
+    else if (d.startsWith('242') && d.length === 12) d = d.slice(3)
+    return d.length === 9 ? d : ''
+}
+
+/** Les infos du client suffisent-elles pour ouvrir une boutique sans rien ressaisir ? */
+function upgradeInfoComplete(info: { first_name: string | null; phone: string | null; city: string | null }): boolean {
+    return !!info.first_name?.trim()
+        && congoLocalDigits(info.phone).length === 9
+        && (DELIVERY_CITY_LIST as readonly string[]).includes(info.city || '')
+}
 
 export default function CompleteProfilePage() {
     const [firstName, setFirstName] = useState('')
@@ -55,6 +71,10 @@ export default function CompleteProfilePage() {
     const [user, setUser] = useState<any>(null)
     const [sessionFailed, setSessionFailed] = useState(false)
     const [isUpgradingToVendor, setIsUpgradingToVendor] = useState(false)
+    /** Infos déjà connues du client qui passe vendeur */
+    const [upgradeInfo, setUpgradeInfo] = useState<BuyerInfoForUpgrade | null>(null)
+    /** « Garder mes informations actuelles » (sinon champs modifiables) */
+    const [keepInfo, setKeepInfo] = useState(true)
 
     // ═══ Étape abonnement ═══
     const [profileStep, setProfileStep] = useState<'form' | 'subscription' | 'checkout'>('form')
@@ -100,6 +120,34 @@ export default function CompleteProfilePage() {
         // Si on a le user → afficher le formulaire IMMÉDIATEMENT
         if (authUser?.id) {
             processedRef.current = true
+
+            // Parcours « Devenir vendeur » : on attend de savoir si c'est un client existant
+            // (sinon le grand formulaire s'affichait d'abord et redemandait nom / téléphone).
+            if (isVendorPath) {
+                void getBuyerInfoForUpgrade()
+                    .then((r) => {
+                        if (r.status === 'buyer') {
+                            setUpgradeInfo(r.info)
+                            setFirstName(r.info.first_name || '')
+                            setLastName(r.info.last_name || '')
+                            setPhoneNumber(congoLocalDigits(r.info.phone))
+                            setCity(r.info.city || '')
+                            setKeepInfo(upgradeInfoComplete(r.info))
+                            setIsUpgradingToVendor(true)
+                            try {
+                                const ctx = captureAnalyticsContext()
+                                void trackBehaviorEvent({ session_id: ctx.session_id, event_type: 'vendor_signup_started', user_type: 'connected', source: ctx.source })
+                            } catch {}
+                            return
+                        }
+                        if (r.status === 'vendor') { router.replace('/vendor/dashboard'); return }
+                        if (r.status === 'other') { router.replace('/'); return }
+                        setUser(authUser) // nouveau compte sans profil → formulaire complet
+                    })
+                    .catch(() => setUser(authUser))
+                return
+            }
+
             setUser(authUser)
 
             // Vérifier en arrière-plan si le profil est déjà complété (avec timeout)
@@ -340,7 +388,7 @@ export default function CompleteProfilePage() {
             .eq('id', user.id)
     }
 
-    // ═══ Upgrade acheteur → vendeur ═══
+    // ═══ Upgrade acheteur → vendeur (côté serveur : le rôle ne peut pas changer depuis le navigateur) ═══
     const handleUpgradeSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
         setError('')
@@ -348,36 +396,42 @@ export default function CompleteProfilePage() {
             setError('Veuillez renseigner le nom de votre boutique.')
             return
         }
+        if (!keepInfo) {
+            if (!firstName.trim()) { setError('Veuillez indiquer votre prénom.'); return }
+            if (phoneNumber.length !== 9) { setError('Le numéro doit contenir exactement 9 chiffres.'); return }
+            if (!city.trim()) { setError('Veuillez choisir votre ville.'); return }
+        }
         if (!acceptVendorTerms) {
             setError('Veuillez accepter les conditions d\'utilisation vendeur.')
             return
         }
         setLoading(true)
         try {
-            const now = new Date().toISOString()
-            const { error: dbError } = await supabase
-                .from('profiles')
-                .update({
-                    role: 'vendor',
-                    shop_name: shopName.trim(),
-                    vendor_type: vendorType,
-                    subscription_plan: 'gratuit',
-                    verification_status: 'unverified',
-                    vendor_terms_accepted_at: now,
-                    updated_at: now,
-                })
-                .eq('id', authUser!.id)
-            if (dbError) throw new Error(dbError.message)
-            void notifyAdminNewVendorSignup().catch(() => {})
+            const res = await upgradeBuyerToVendor({
+                shopName: shopName.trim(),
+                vendorType,
+                acceptVendorTerms,
+                info: keepInfo ? undefined : {
+                    firstName: firstName.trim(),
+                    lastName: lastName.trim(),
+                    phone: `+242${phoneNumber}`,
+                    city: city.trim(),
+                },
+            })
+            if ('error' in res) {
+                setError(res.error)
+                return
+            }
             void (async () => {
                 try {
                     const ctx = captureAnalyticsContext()
                     void trackBehaviorEvent({ session_id: ctx.session_id, event_type: 'vendor_signup_completed', user_type: 'connected', source: ctx.source, metadata: { via: 'upgrade' } })
                 } catch {}
             })()
-            router.push('/vendor/dashboard')
-        } catch (err: any) {
-            setError(String(err?.message || 'Erreur lors de la conversion du compte.'))
+            // Rechargement complet : le rôle « vendeur » doit être relu partout (menu, accès espace vendeur)
+            window.location.href = '/vendor/dashboard'
+        } catch {
+            setError('Connexion perdue. Vérifiez votre réseau et réessayez.')
         } finally {
             setLoading(false)
         }
@@ -418,6 +472,74 @@ export default function CompleteProfilePage() {
                             borderRadius: 20, padding: '24px 20px',
                             display: 'flex', flexDirection: 'column', gap: 18,
                         }}>
+                            {/* Vos informations : garder ou modifier */}
+                            {upgradeInfo && (() => {
+                                const complete = upgradeInfoComplete(upgradeInfo)
+                                const labelStyle = { color: '#C0BBA8', fontSize: 12, fontWeight: 700, letterSpacing: 0.5, display: 'block', marginBottom: 6 } as const
+                                const inputStyle = {
+                                    width: '100%', padding: '12px 14px', borderRadius: 12,
+                                    background: 'rgba(255,255,255,0.05)', border: '1.5px solid rgba(255,255,255,0.1)',
+                                    color: '#F0ECE2', fontSize: 15, outline: 'none', boxSizing: 'border-box',
+                                } as const
+                                const choice = (active: boolean) => ({
+                                    flex: 1, padding: '11px 10px', borderRadius: 12, cursor: 'pointer', fontSize: 13, fontWeight: 700,
+                                    background: active ? 'rgba(232,168,56,0.15)' : 'rgba(255,255,255,0.04)',
+                                    border: active ? '1.5px solid rgba(232,168,56,0.55)' : '1.5px solid rgba(255,255,255,0.08)',
+                                    color: active ? '#E8A838' : '#999',
+                                })
+                                const name = [upgradeInfo.first_name, upgradeInfo.last_name].filter(Boolean).join(' ')
+                                const phoneDigits = congoLocalDigits(upgradeInfo.phone)
+                                return (
+                                    <div>
+                                        <p style={{ ...labelStyle, marginBottom: 10 }}>VOS INFORMATIONS</p>
+                                        <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 14, padding: '12px 14px', marginBottom: 12, fontSize: 14, lineHeight: 1.8, color: '#F0ECE2' }}>
+                                            <div><span style={{ color: '#888' }}>Nom : </span>{name || '—'}</div>
+                                            <div><span style={{ color: '#888' }}>Téléphone : </span>{phoneDigits ? `+242 ${phoneDigits}` : <span style={{ color: '#F87171' }}>à compléter</span>}</div>
+                                            <div><span style={{ color: '#888' }}>Ville : </span>{(DELIVERY_CITY_LIST as readonly string[]).includes(upgradeInfo.city || '') ? upgradeInfo.city : <span style={{ color: '#F87171' }}>à compléter</span>}</div>
+                                        </div>
+                                        {complete ? (
+                                            <>
+                                                <p style={{ color: '#AAA', fontSize: 13, margin: '0 0 8px' }}>Voulez-vous garder ces informations pour votre boutique ?</p>
+                                                <div style={{ display: 'flex', gap: 8 }}>
+                                                    <button type="button" onClick={() => setKeepInfo(true)} style={choice(keepInfo)}>Oui, les garder</button>
+                                                    <button type="button" onClick={() => setKeepInfo(false)} style={choice(!keepInfo)}>Non, les modifier</button>
+                                                </div>
+                                            </>
+                                        ) : (
+                                            <p style={{ color: '#E8A838', fontSize: 13, margin: 0 }}>Complétez les informations manquantes ci-dessous.</p>
+                                        )}
+                                        {!keepInfo && (
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 14 }}>
+                                                <div style={{ display: 'flex', gap: 10 }}>
+                                                    <div style={{ flex: 1 }}>
+                                                        <label style={labelStyle}>PRÉNOM *</label>
+                                                        <input type="text" value={firstName} onChange={e => setFirstName(e.target.value)} maxLength={50} autoComplete="given-name" style={inputStyle} />
+                                                    </div>
+                                                    <div style={{ flex: 1 }}>
+                                                        <label style={labelStyle}>NOM</label>
+                                                        <input type="text" value={lastName} onChange={e => setLastName(e.target.value)} maxLength={50} autoComplete="family-name" style={inputStyle} />
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <label style={labelStyle}>TÉLÉPHONE (MOBILE MONEY) *</label>
+                                                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                                                        <span style={{ color: '#C0BBA8', fontSize: 15, fontWeight: 700 }}>+242</span>
+                                                        <input type="tel" inputMode="numeric" value={phoneNumber} onChange={e => handlePhoneChange(e.target.value)} placeholder="06 123 4567" autoComplete="tel-national" style={inputStyle} />
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <label style={labelStyle}>VILLE *</label>
+                                                    <select value={city} onChange={e => setCity(e.target.value)} style={{ ...inputStyle, background: '#16161F', appearance: 'auto' }}>
+                                                        <option value="">Choisissez votre ville</option>
+                                                        {DELIVERY_CITY_LIST.map(c => <option key={c} value={c}>{c}</option>)}
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                )
+                            })()}
+
                             {/* Nom de la boutique */}
                             <div>
                                 <label style={{ color: '#C0BBA8', fontSize: 12, fontWeight: 700, letterSpacing: 0.5, display: 'block', marginBottom: 8 }}>
@@ -501,7 +623,7 @@ export default function CompleteProfilePage() {
                                     boxShadow: loading ? 'none' : '0 6px 20px rgba(232,168,56,0.25)',
                                 }}
                             >
-                                {loading ? 'Activation…' : 'Activer mon compte vendeur →'}
+                                {loading ? 'Activation…' : 'Créer ma boutique gratuitement →'}
                             </button>
                         </div>
                     </form>

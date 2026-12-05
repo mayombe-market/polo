@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { createNotification } from '@/app/actions/notifications'
+import { notifyAdPaid } from '@/lib/adCampaignEmails'
 
 export async function POST(req: NextRequest) {
     const secret = req.nextUrl.searchParams.get('secret')
@@ -43,6 +44,7 @@ export async function POST(req: NextRequest) {
                     'Votre paiement a été reçu. Notre équipe va activer votre campagne sous peu.',
                     '/vendor/ad-campaigns',
                 ).catch(() => {})
+                after(() => notifyAdPaid(supabase, externalId as string).catch(err => console.error('[ad-emails]', err)))
             }
         } else if (status === 'FAILED') {
             await supabase

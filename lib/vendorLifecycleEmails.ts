@@ -15,10 +15,12 @@ import { getWaitingVendors } from '@/lib/verificationReminders'
 /** Client Supabase service_role (typage lâche pour éviter TS2589). */
 type AnyClient = { from: (table: string) => any }
 
-export type VendorEmailKind = 'admin_new_vendor' | 'first_product' | 'weekly_vendor' | 'weekly_admin'
+export type VendorEmailKind =
+    | 'admin_new_vendor' | 'first_product' | 'weekly_vendor' | 'weekly_admin'
+    | 'ad_paid_admin' | 'ad_pending_reminder' | 'ad_approved' | 'ad_rejected'
 export type VendorEmailTrigger = 'auto' | 'signup' | 'preview'
 
-const SITE = 'https://www.mayombe-market.com'
+export const SITE = 'https://www.mayombe-market.com'
 const WHATSAPP = { label: '+242 06 895 43 21', link: 'https://wa.me/242068954321' }
 
 /** « Publiez votre premier produit » : jours après la validation (2 e-mails au maximum). */
@@ -65,7 +67,7 @@ export function internationalPhone(raw: string | null | undefined): string | nul
     return d.length >= 9 ? d : null
 }
 
-function layout(opts: { title: string; badge: string; body: string; footer: string }): string {
+export function layout(opts: { title: string; badge: string; body: string; footer: string }): string {
     return `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;background:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#0f172a">
@@ -82,7 +84,7 @@ function layout(opts: { title: string; badge: string; body: string; footer: stri
 </body></html>`
 }
 
-function button(href: string, label: string, color = '#f97316'): string {
+export function button(href: string, label: string, color = '#f97316'): string {
     return `<a href="${href}" style="display:inline-block;background:${color};color:#fff;text-decoration:none;font-weight:800;font-size:15px;padding:13px 22px;border-radius:12px;margin:4px">${label}</a>`
 }
 
@@ -92,13 +94,13 @@ function statTile(value: string, label: string): string {
       <div style="font-size:12px;color:#475569;margin-top:2px">${label}</div></div></td>`
 }
 
-function infoRow(label: string, value: string): string {
+export function infoRow(label: string, value: string): string {
     return `<tr><td style="padding:9px 12px;color:#64748b;font-size:12px;width:110px;border-bottom:1px solid #f1f5f9">${label}</td><td style="padding:9px 12px;font-size:14px;font-weight:700;border-bottom:1px solid #f1f5f9">${value}</td></tr>`
 }
 
-const helpLine = `<p style="margin:18px 0 0;font-size:13px;color:#475569;line-height:1.6">Besoin d'aide ? WhatsApp <a href="${WHATSAPP.link}" style="color:#16a34a;font-weight:700">${WHATSAPP.label}</a> ou répondez simplement à cet e-mail.</p>`
-const vendorFooter = 'Vous recevez cet e-mail car vous avez une boutique sur mayombe-market.com.'
-const adminFooter = 'E-mail automatique — administration Mayombe Market.'
+export const helpLine = `<p style="margin:18px 0 0;font-size:13px;color:#475569;line-height:1.6">Besoin d'aide ? WhatsApp <a href="${WHATSAPP.link}" style="color:#16a34a;font-weight:700">${WHATSAPP.label}</a> ou répondez simplement à cet e-mail.</p>`
+export const vendorFooter = 'Vous recevez cet e-mail car vous avez une boutique sur mayombe-market.com.'
+export const adminFooter = 'E-mail automatique — administration Mayombe Market.'
 
 /* ───────────────────────────── Modèles d'e-mails ───────────────────────────── */
 
@@ -117,11 +119,11 @@ export interface VendorProfileLite {
     vendor_terms_accepted_at?: string | null
 }
 
-function shopOf(v: VendorProfileLite): string {
+export function shopOf(v: VendorProfileLite): string {
     return (v.shop_name || v.store_name || '').trim()
 }
 
-function firstNameOf(v: VendorProfileLite): string {
+export function firstNameOf(v: VendorProfileLite): string {
     return (v.first_name || '').trim() || shopOf(v) || 'cher vendeur'
 }
 
@@ -335,6 +337,8 @@ export async function sendAndLog(
         subject: string
         html: string
         period?: string | null
+        /** Identifiant lié (ex. campagne pub) — colonne ref_id (migration pubs) */
+        refId?: string | null
         trigger: VendorEmailTrigger
     },
 ): Promise<{ ok: true; messageId: string } | { ok: false; error: string }> {
@@ -354,6 +358,7 @@ export async function sendAndLog(
         provider: 'brevo',
         provider_message_id: 'messageId' in res ? res.messageId : null,
         error: 'error' in res ? res.error.slice(0, 500) : null,
+        ...(input.refId ? { ref_id: input.refId } : {}),
     })
     if (logError) console.error('[vendor-emails] journal:', logError.message)
     return 'messageId' in res ? { ok: true, messageId: res.messageId } : { ok: false, error: res.error }

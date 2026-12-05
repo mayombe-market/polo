@@ -170,6 +170,42 @@ type CatCfg = {
     badge?: string
 }
 
+/** Modèle proposé au vendeur pour une description complète (bouton « Utiliser le modèle »). */
+const DESCRIPTION_TEMPLATE = `Ce que c’est :
+Pour qui :
+Matière :
+Taille / dimensions :
+Couleur(s) :
+État : Neuf
+Ce qui est inclus :
+Conseils d’utilisation : `
+
+const TEMPLATE_LABELS = DESCRIPTION_TEMPLATE.split('\n').map(l => l.split(':')[0].trim())
+
+/** Retire les lignes du modèle laissées vides (« Matière : » sans rien après). */
+function cleanDescription(text: string): string {
+    return text
+        .split('\n')
+        .filter(line => {
+            const m = line.match(/^([^:]+):\s*$/)
+            return !(m && TEMPLATE_LABELS.includes(m[1].trim()))
+        })
+        .join('\n')
+        .trim()
+}
+
+/** Longueur du texte réellement écrit (sans les intitulés du modèle). */
+function writtenLength(text: string): number {
+    return cleanDescription(text)
+        .split('\n')
+        .map(line => {
+            const m = line.match(/^([^:]+):\s*(.*)$/)
+            return m && TEMPLATE_LABELS.includes(m[1].trim()) ? m[2] : line
+        })
+        .join(' ')
+        .trim().length
+}
+
 const CATEGORY_CONFIG: Record<string, CatCfg> = {
     "Mode & Beauté": {
         sizeKindDefault: 'clothing',
@@ -1237,7 +1273,7 @@ export default function AddProductForm({
                 result = await callCreateProductWithRetries({
                     name,
                     price: priceToSend,
-                    description,
+                    description: cleanDescription(description),
                     category: selectedCategory,
                     subcategory: selectedSubcategory,
                     img: mainUrl,
@@ -1425,14 +1461,46 @@ export default function AddProductForm({
                         )}
 
                         <div>
-                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2 block">Description</label>
+                            <div className="flex items-center justify-between gap-2 mb-2">
+                                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Description détaillée</label>
+                                {!isRealEstate && description.trim().length === 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setDescription(DESCRIPTION_TEMPLATE)}
+                                        className="text-[11px] font-black text-orange-500 hover:text-orange-600 underline underline-offset-2 cursor-pointer"
+                                    >
+                                        Utiliser le modèle
+                                    </button>
+                                )}
+                            </div>
+                            {!isRealEstate && (
+                                <div className="mb-2 rounded-xl border border-blue-100 dark:border-blue-900/40 bg-blue-50/70 dark:bg-blue-950/20 px-4 py-3">
+                                    <p className="text-[11px] font-black text-blue-700 dark:text-blue-300 mb-1">Quoi écrire ? Tout ce qu’un client veut savoir avant d’acheter :</p>
+                                    <p className="text-[11px] leading-relaxed text-blue-700/90 dark:text-blue-300/90">
+                                        ce que c’est · pour qui (femme, homme, enfant) · matière · taille ou dimensions · couleurs · état (neuf / occasion) · ce qui est inclus · conseils d’utilisation
+                                    </p>
+                                </div>
+                            )}
                             <textarea
                                 value={description}
-                                onChange={e => setDescription(e.target.value)}
-                                rows={4}
-                                placeholder="Décrivez votre produit en détail..."
-                                className="w-full p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-orange-400 resize-none"
+                                onChange={e => {
+                                    setDescription(e.target.value)
+                                    // La zone s'agrandit avec le texte
+                                    e.currentTarget.style.height = 'auto'
+                                    e.currentTarget.style.height = `${Math.min(e.currentTarget.scrollHeight, 640)}px`
+                                }}
+                                rows={8}
+                                placeholder={
+                                    isRealEstate
+                                        ? 'Décrivez le bien en détail...'
+                                        : 'Ex : Sac fait main en pagne wax pour femme. Matière : coton, doublure intérieure. Dimensions : 35 × 28 cm. Fermeture éclair, une poche intérieure. Neuf.'
+                                }
+                                className="w-full min-h-[200px] p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-orange-400 resize-y leading-relaxed"
                             />
+                            <p className="mt-1.5 text-[11px] text-slate-400">
+                                {writtenLength(description)} caractères écrits
+                                {writtenLength(description) < 80 ? ' — plus la description est détaillée, plus les clients achètent.' : ' — très bien, c’est complet.'}
+                            </p>
                         </div>
                     </div>
                 )}

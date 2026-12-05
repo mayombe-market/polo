@@ -1187,7 +1187,7 @@ export default function ProductDetailPage() {
 
                     {/* ── TAB CONTENT ── */}
                     {activeTab === 'desc' ? (
-                        <div className="text-slate-600 dark:text-slate-300 text-[15px] leading-[1.7] mb-12 max-w-3xl">
+                        <div className="text-slate-600 dark:text-slate-300 text-[15px] leading-[1.7] mb-12 max-w-3xl whitespace-pre-line">
                             {product.description}
                         </div>
                     ) : activeTab === 'details' ? (

@@ -21,7 +21,7 @@ export type VendorEmailKind =
 export type VendorEmailTrigger = 'auto' | 'signup' | 'preview'
 
 export const SITE = 'https://www.mayombe-market.com'
-const WHATSAPP = { label: '+242 06 895 43 21', link: 'https://wa.me/242068954321' }
+const WHATSAPP = { label: '+242 06 448 82 44', link: 'https://wa.me/242064488244' }
 
 /** « Publiez votre premier produit » : jours après la validation (2 e-mails au maximum). */
 export const FIRST_PRODUCT_DAYS = [2, 7] as const

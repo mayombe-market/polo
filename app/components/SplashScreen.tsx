@@ -55,8 +55,8 @@ export default function SplashScreen() {
                     width: 120,
                     height: 120,
                     borderRadius: 28,
-                    background: 'white',
-                    padding: 16,
+                    background: 'transparent',
+                    padding: 0,
                     boxShadow: '0 25px 60px rgba(0,0,0,0.3)',
                     display: 'flex',
                     alignItems: 'center',
@@ -64,7 +64,7 @@ export default function SplashScreen() {
                     animation: 'splashBounce 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) forwards',
                 }}
             >
-                <img src="/logo.png" alt="Mayombe Market" style={{ width: '100%', height: 'auto', objectFit: 'contain' }} />
+                <img src="/logo-mark.png" alt="Mayombe Market" style={{ width: '100%', height: 'auto', objectFit: 'contain' }} />
             </div>
 
             {/* Titre */}

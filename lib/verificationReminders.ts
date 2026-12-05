@@ -79,7 +79,7 @@ export function reminderEmail(v: WaitingVendor, number: number): { subject: stri
           <a href="${SITE}/vendor/verification" style="display:inline-block;background:#f97316;color:#fff;text-decoration:none;font-weight:800;font-size:15px;padding:14px 26px;border-radius:12px">Terminer ma vérification</a>
         </div>
         <p style="margin:0 0 6px;font-size:13px;color:#475569;line-height:1.6">Nous validons votre dossier sous 24 à 48 h. Vous pourrez ensuite publier vos produits gratuitement.</p>
-        <p style="margin:0;font-size:13px;color:#475569;line-height:1.6">Besoin d'aide ? WhatsApp <a href="https://wa.me/242068954321" style="color:#16a34a;font-weight:700">+242 06 895 43 21</a> ou répondez simplement à cet e-mail.</p>
+        <p style="margin:0;font-size:13px;color:#475569;line-height:1.6">Besoin d'aide ? WhatsApp <a href="https://wa.me/242064488244" style="color:#16a34a;font-weight:700">+242 06 448 82 44</a> ou répondez simplement à cet e-mail.</p>
       </div>
     </div>
     <p style="text-align:center;font-size:11px;color:#94a3b8;margin:14px 0 0">Vous recevez cet e-mail car vous avez créé un compte vendeur sur mayombe-market.com.</p>

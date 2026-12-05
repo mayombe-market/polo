@@ -3,7 +3,7 @@
 import { deliveryModeLabel as deliveryModeText } from '@/lib/vendorDelivery'
 import { resend, FROM_EMAIL } from '@/lib/resend'
 import { escapeHtml } from '@/lib/escapeHtml'
-import { EMAIL_LOGO } from '@/lib/emailBrand'
+import { EMAIL_LOGO, EMAIL_SITE_LINK } from '@/lib/emailBrand'
 import {
     buildBuyerDecisionEmail,
     buildVendorNewOrderEmail,
@@ -173,7 +173,7 @@ export async function sendOrderConfirmationEmail(data: OrderEmailData) {
 
   <!-- FOOTER -->
   <div style="background:#1c1917;padding:22px 32px;text-align:center;">
-    <p style="color:#a8a29e;font-size:11px;margin:0;">© Mayombe Market · contact@mayombe-market.com</p>
+    <p style="color:#a8a29e;font-size:11px;margin:0;">© Mayombe Market · ${EMAIL_SITE_LINK} · contact@mayombe-market.com</p>
     <p style="color:#57534e;font-size:10px;margin:5px 0 0;">Brazzaville, République du Congo</p>
   </div>
 
@@ -276,7 +276,7 @@ export async function sendOrderStatusEmail(
                     </div>
 
                     <div style="background: #f8fafc; padding: 20px; text-align: center;">
-                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — contact@mayombe-market.com</p>
+                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — ${EMAIL_SITE_LINK} — contact@mayombe-market.com</p>
                     </div>
                 </div>
             `,
@@ -312,7 +312,7 @@ export async function sendOrderRejectedVendorEmail(vendorEmail: string) {
                         </p>
                     </div>
                     <div style="background: #f8fafc; padding: 20px; text-align: center;">
-                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — contact@mayombe-market.com</p>
+                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — ${EMAIL_SITE_LINK} — contact@mayombe-market.com</p>
                     </div>
                 </div>
             `,
@@ -377,7 +377,7 @@ export async function sendNegotiationOfferEmail(
                     </div>
 
                     <div style="background: #f8fafc; padding: 20px; text-align: center;">
-                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — contact@mayombe-market.com</p>
+                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — ${EMAIL_SITE_LINK} — contact@mayombe-market.com</p>
                     </div>
                 </div>
             `,
@@ -424,7 +424,7 @@ export async function sendPickupNotificationEmail(
                     </div>
 
                     <div style="background: #f8fafc; padding: 20px; text-align: center;">
-                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — contact@mayombe-market.com</p>
+                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — ${EMAIL_SITE_LINK} — contact@mayombe-market.com</p>
                     </div>
                 </div>
             `,
@@ -476,7 +476,7 @@ export async function sendDeliveryConfirmationRequestEmail(
                     </div>
 
                     <div style="background: #f8fafc; padding: 20px; text-align: center;">
-                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — contact@mayombe-market.com</p>
+                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — ${EMAIL_SITE_LINK} — contact@mayombe-market.com</p>
                     </div>
                 </div>
             `,
@@ -532,7 +532,7 @@ export async function sendSubscriptionConfirmationEmail(
                     </div>
 
                     <div style="background: #f8fafc; padding: 20px; text-align: center;">
-                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — contact@mayombe-market.com</p>
+                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — ${EMAIL_SITE_LINK} — contact@mayombe-market.com</p>
                     </div>
                 </div>
             `,
@@ -579,7 +579,7 @@ export async function sendVendorDeliveryNotificationEmail(
                     </div>
 
                     <div style="background: #f8fafc; padding: 20px; text-align: center;">
-                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — contact@mayombe-market.com</p>
+                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — ${EMAIL_SITE_LINK} — contact@mayombe-market.com</p>
                     </div>
                 </div>
             `,
@@ -665,7 +665,7 @@ export async function sendHotelReviewRequestEmail({
                     <div style="background: #f8fafc; padding: 20px; text-align: center; border-top: 1px solid #f1f5f9;">
                         <div style="font-size: 22px; letter-spacing: 4px; margin-bottom: 6px;">★★★★★</div>
                         <p style="color: #94a3b8; font-size: 11px; margin: 0;">
-                            Mayombe Market — contact@mayombe-market.com
+                            Mayombe Market — ${EMAIL_SITE_LINK} — contact@mayombe-market.com
                         </p>
                     </div>
                 </div>
@@ -731,7 +731,7 @@ export async function sendRetourRequestEmail({
                         ${imagesHtml ? `<div style="margin-top:16px;"><p style="font-size:11px;color:#94a3b8;text-transform:uppercase;margin:0 0 8px;">Photos jointes</p><div>${imagesHtml}</div></div>` : ''}
                     </div>
                     <div style="background:#f8fafc; padding:16px; text-align:center;">
-                        <p style="color:#94a3b8; font-size:11px; margin:0;">Répondre directement à cet email pour contacter le client.</p>
+                        <p style="color:#94a3b8; font-size:11px; margin:0;">Répondre directement à cet email pour contacter le client. — ${EMAIL_SITE_LINK}</p>
                     </div>
                 </div>
             `,
@@ -775,7 +775,7 @@ export async function sendRetourAckEmail({
                         </div>
                     </div>
                     <div style="background: #f8fafc; padding: 20px; text-align: center;">
-                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — contact@mayombe-market.com</p>
+                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — ${EMAIL_SITE_LINK} — contact@mayombe-market.com</p>
                     </div>
                 </div>
             `,
@@ -838,7 +838,7 @@ export async function sendDisputeAcceptedEmail({
                     </div>
 
                     <div style="background: #f8fafc; padding: 20px; text-align: center;">
-                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — contact@mayombe-market.com</p>
+                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — ${EMAIL_SITE_LINK} — contact@mayombe-market.com</p>
                     </div>
                 </div>
             `,
@@ -900,7 +900,7 @@ export async function sendDisputeRejectedEmail({
                     </div>
 
                     <div style="background: #f8fafc; padding: 20px; text-align: center;">
-                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — contact@mayombe-market.com</p>
+                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — ${EMAIL_SITE_LINK} — contact@mayombe-market.com</p>
                     </div>
                 </div>
             `,
@@ -1019,7 +1019,7 @@ export async function sendVendorApprovedEmail(
 
                     <!-- Footer -->
                     <div style="background: #f8fafc; padding: 20px; text-align: center; border-top: 1px solid #f1f5f9;">
-                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — contact@mayombe-market.com</p>
+                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — ${EMAIL_SITE_LINK} — contact@mayombe-market.com</p>
                     </div>
                 </div>
             `,
@@ -1097,7 +1097,7 @@ export async function sendVendorRejectedEmail(
 
                     <!-- Footer -->
                     <div style="background: #f8fafc; padding: 20px; text-align: center; border-top: 1px solid #f1f5f9;">
-                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — contact@mayombe-market.com</p>
+                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — ${EMAIL_SITE_LINK} — contact@mayombe-market.com</p>
                     </div>
                 </div>
             `,
@@ -1196,7 +1196,7 @@ export async function sendAdminNewVerificationEmail(
 
                     <!-- Footer -->
                     <div style="background: #f8fafc; padding: 16px 20px; text-align: center; border-top: 1px solid #f1f5f9;">
-                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Email automatique — Mayombe Market Administration</p>
+                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Email automatique — Mayombe Market Administration — ${EMAIL_SITE_LINK}</p>
                     </div>
                 </div>
             `,
@@ -1249,7 +1249,7 @@ export async function sendNegotiationResponseEmail(
                     </div>
 
                     <div style="background: #f8fafc; padding: 20px; text-align: center;">
-                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — contact@mayombe-market.com</p>
+                        <p style="color: #94a3b8; font-size: 11px; margin: 0;">Mayombe Market — ${EMAIL_SITE_LINK} — contact@mayombe-market.com</p>
                     </div>
                 </div>
             `,

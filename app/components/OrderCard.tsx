@@ -9,8 +9,8 @@ import { getAdminPaymentNumber } from '@/lib/adminPaymentConfig'
 import { buyerUpdatePendingTransactionId } from '@/app/actions/orders'
 import { toast } from 'sonner'
 
-const WA_NUMBER = '242068954321'
-const CALL_NUMBER = '+242 06 895 43 21'
+const WA_NUMBER = '242064488244'
+const CALL_NUMBER = '+242 06 448 82 44'
 
 export function OrderCard({ order }: { order: any }) {
     // 1. On définit la liste des étapes possibles

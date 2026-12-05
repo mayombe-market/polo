@@ -11,7 +11,7 @@ const articles = [
     fields: [
       { label: "Raison sociale", value: "MAYOMBE MARKET SARL" },
       { label: "Siège social", value: "Avenue de la Paix, Brazzaville, République du Congo" },
-      { label: "Téléphone", value: "+242 06 895 43 21" },
+      { label: "Téléphone", value: "+242 06 448 82 44" },
       { label: "E-mail", value: "mayombemarket@gmail.com" },
       { label: "RCCM", value: "CG-BZV-01-2026-B14-00247" },
       { label: "NIF", value: "2026-031-0058" },

@@ -69,7 +69,8 @@ export default function DevenirVendeurPage() {
 
     const handleCta = () => {
         if (user) {
-            router.push(NEXT_PATH);
+            // Chargement complet : la page suivante lit bien « role=vendor » dans l'adresse
+            window.location.href = NEXT_PATH;
         } else {
             setShowAuthModal(true);
         }

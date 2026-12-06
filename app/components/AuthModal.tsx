@@ -394,7 +394,8 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
         localStorage.removeItem('_auth_redirect_role')
 
         if (role === 'new') {
-            window.location.href = '/complete-profile'
+            // Garder le parcours demandé (ex. « Devenir vendeur » → /complete-profile?role=vendor)
+            window.location.href = nextPath?.startsWith('/complete-profile') ? nextPath : '/complete-profile'
         } else if (role === 'vendor') {
             window.location.href = '/vendor/dashboard'
         } else if (role === 'admin') {

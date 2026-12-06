@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState, useEffect, useRef, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
 import { PricingSection, SubscriptionCheckout } from '@/app/components/SellerSubscription'
@@ -51,12 +51,24 @@ function upgradeInfoComplete(info: { first_name: string | null; phone: string | 
 }
 
 export default function CompleteProfilePage() {
+    // useSearchParams exige une frontière Suspense (rendu statique Next.js)
+    return (
+        <Suspense fallback={null}>
+            <CompleteProfileContent />
+        </Suspense>
+    )
+}
+
+function CompleteProfileContent() {
+    const searchParams = useSearchParams()
     const [firstName, setFirstName] = useState('')
     const [lastName, setLastName] = useState('')
     const [phoneNumber, setPhoneNumber] = useState('')
     const [selectedCountry, setSelectedCountry] = useState(COUNTRIES[0])
     const [showCountryPicker, setShowCountryPicker] = useState(false)
-    const isVendorPath = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('role') === 'vendor'
+    // Lu via le routeur (et non window.location) : après une navigation interne depuis « Devenir vendeur »,
+    // l'adresse du navigateur n'est pas encore à jour au premier rendu → le client était renvoyé vers son espace.
+    const isVendorPath = searchParams.get('role') === 'vendor'
     const [role, setRole] = useState<'buyer' | 'vendor'>(isVendorPath ? 'vendor' : 'buyer')
     const [shopName, setShopName] = useState('')
     const [city, setCity] = useState('')
@@ -83,9 +95,8 @@ export default function CompleteProfilePage() {
     const [infoOpen, setInfoOpen] = useState<'ville' | 'phone' | null>(null)
 
     const [vendorType, setVendorType] = useState<'marketplace' | 'immobilier' | 'hotel' | 'patisserie' | 'restaurant'>(() => {
-        if (typeof window !== 'undefined') {
-            const p = new URLSearchParams(window.location.search)
-            const type = p.get('type')
+        {
+            const type = searchParams.get('type')
             const found = ACTIVE_VENDOR_TYPES.find(vt => vt.id === type)
             if (found) return found.id
         }

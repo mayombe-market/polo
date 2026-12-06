@@ -48,12 +48,18 @@ export default async function VendorVerificationPage() {
         .limit(1)
         .single()
 
+    // Relance de l'admin déjà faite pour cette demande ? (une seule par demande)
+    const reminder = (user.app_metadata as Record<string, unknown> | undefined)?.verification_reminder as
+        { verification_id?: string; sent_at?: string } | undefined
+    const reminderSentAt = verification && reminder?.verification_id === verification.id ? reminder?.sent_at ?? null : null
+
     return (
         <div className="min-h-screen bg-white dark:bg-[#0A0A12]">
             <VendorVerificationClient
                 user={user}
                 profile={profile}
                 existingVerification={verification}
+                reminderSentAt={reminderSentAt}
             />
         </div>
     )

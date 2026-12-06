@@ -15,7 +15,9 @@ import {
     sendVerificationReminder,
     type ReminderRow,
 } from '@/lib/verificationReminders'
-import { getBrevoDeliveryState, isBrevoConfigured, type BrevoDeliveryState } from '@/lib/brevo'
+import { getBrevoDeliveryState, isBrevoConfigured, sendBrevoEmail, type BrevoDeliveryState } from '@/lib/brevo'
+import { SITE, button, layout } from '@/lib/vendorLifecycleEmails'
+import { escapeHtml } from '@/lib/escapeHtml'
 import { VendorVerificationSubmitSchema } from '@/lib/vendorVerificationSchema'
 import {
     sendVendorApprovedEmail,
@@ -107,18 +109,17 @@ export async function submitVerification(input: {
         .single()
 
     if (profile?.role !== 'vendor') return { error: 'Réservé aux vendeurs' }
-    if (profile?.verification_status === 'pending') {
-        // Statut « en attente » sans demande réelle (ancien envoi interrompu) : on laisse renvoyer
-        const { data: pendingRow } = await supabase
-            .from('vendor_verifications')
-            .select('id')
-            .eq('vendor_id', user.id)
-            .eq('status', 'pending')
-            .limit(1)
-            .maybeSingle()
-        if (pendingRow) return { error: 'Une demande est déjà en cours de traitement' }
-    }
     if (profile?.verification_status === 'verified') return { error: 'Votre compte est déjà vérifié' }
+    // Une seule demande à la fois : la demande en attente fait foi (le statut du profil
+    // peut rester « unverified », la base refusant parfois ce changement côté vendeur).
+    const { data: pendingRow } = await supabase
+        .from('vendor_verifications')
+        .select('id')
+        .eq('vendor_id', user.id)
+        .eq('status', 'pending')
+        .limit(1)
+        .maybeSingle()
+    if (pendingRow) return { error: 'Vos documents ont déjà été envoyés : un administrateur va les examiner. Pas besoin de les renvoyer.' }
 
     const parsed = VendorVerificationSubmitSchema.safeParse(input)
     if (!parsed.success) {
@@ -205,6 +206,90 @@ export async function submitVerification(input: {
         if (envAdminEmail && !notifiedEmails.has(envAdminEmail.toLowerCase())) {
             jobs.push(sendAdminNewVerificationEmail(envAdminEmail, vendorName, shopName, vendorType, vendorCity)
                 .catch((err) => console.error('[verif] email admin (env):', err)))
+        }
+        await Promise.allSettled(jobs)
+    })
+
+    return { success: true }
+}
+
+/** Délai avant de pouvoir relancer l'admin (une seule relance par demande). */
+const VERIFICATION_REMINDER_DELAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * Vendeur : relance l'administrateur pour sa demande en attente.
+ * UNE seule relance par demande, possible 24 h après l'envoi. La trace est gardée dans
+ * `app_metadata.verification_reminder` du compte (non modifiable par le vendeur) : pas de SQL.
+ */
+export async function remindVerificationAdmin(): Promise<{ success: true } | { error: string }> {
+    const supabase = await getSupabase()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { error: 'Non connecté' }
+
+    const { data: pending } = await supabase
+        .from('vendor_verifications')
+        .select('id, created_at')
+        .eq('vendor_id', user.id)
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+    if (!pending) return { error: 'Aucune demande en attente.' }
+
+    if (Date.now() - new Date(pending.created_at).getTime() < VERIFICATION_REMINDER_DELAY_MS) {
+        return { error: 'Vous pourrez relancer 24 h après l’envoi de vos documents.' }
+    }
+
+    const svc = getServiceClient()
+    const { data: fresh, error: readErr } = await svc.auth.admin.getUserById(user.id)
+    if (readErr || !fresh?.user) return { error: 'Relance impossible pour le moment. Réessayez.' }
+    const appMeta = (fresh.user.app_metadata || {}) as Record<string, unknown>
+    const prev = appMeta.verification_reminder as { verification_id?: string } | undefined
+    if (prev?.verification_id === pending.id) return { error: 'Vous avez déjà relancé l’administrateur pour cette demande.' }
+
+    // On note la relance AVANT d'envoyer : mieux vaut ne pas relancer qu'envoyer deux fois.
+    const sentAt = new Date().toISOString()
+    const { error: markErr } = await svc.auth.admin.updateUserById(user.id, {
+        app_metadata: { ...appMeta, verification_reminder: { verification_id: pending.id, sent_at: sentAt } },
+    })
+    if (markErr) return { error: 'Relance impossible pour le moment. Réessayez.' }
+
+    const { data: vp } = await svc
+        .from('profiles')
+        .select('first_name, last_name, shop_name, store_name, city')
+        .eq('id', user.id)
+        .maybeSingle()
+    const vendorName = `${vp?.first_name ?? ''} ${vp?.last_name ?? ''}`.trim() || 'Un vendeur'
+    const shopName = vp?.shop_name ?? vp?.store_name ?? 'Sans nom'
+    const { data: admins } = await svc.from('profiles').select('id, email').eq('role', 'admin')
+
+    after(async () => {
+        const jobs: Promise<unknown>[] = []
+        const since = new Date(pending.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Africa/Brazzaville' })
+        const emails = new Set<string>()
+        for (const a of admins || []) {
+            jobs.push(createNotification(
+                a.id,
+                'vendor_verification',
+                'Relance : vérification en attente',
+                `${vendorName} (${shopName}) attend la vérification de ses documents depuis le ${since}.`,
+                '/admin/verifications'
+            ).catch(() => {}))
+            if (a.email) emails.add(String(a.email).toLowerCase())
+        }
+        const envAdmin = process.env.ADMIN_NOTIFICATION_EMAIL
+        if (envAdmin) emails.add(envAdmin.toLowerCase())
+        const subject = `Relance : ${shopName} attend la vérification de ses documents`
+        const html = layout({
+            badge: 'Relance vendeur',
+            title: 'Une vérification attend votre réponse',
+            body: `<p style="margin:0 0 14px;font-size:15px;line-height:1.6"><b>${escapeHtml(vendorName)}</b> (boutique <b>${escapeHtml(shopName)}</b>${vp?.city ? `, ${escapeHtml(vp.city)}` : ''}) a envoyé ses documents le ${since} et attend toujours une réponse.</p>
+              <div style="text-align:center;margin:22px 0 8px">${button(`${SITE}/admin/verifications`, 'Voir les vérifications')}</div>`,
+            footer: 'Le vendeur ne peut relancer qu’une seule fois par demande.',
+        })
+        for (const to of emails) {
+            jobs.push(sendBrevoEmail({ to: { email: to }, subject, html, tags: ['verification_reminder'] })
+                .catch(err => console.error('[verif] relance admin:', err)))
         }
         await Promise.allSettled(jobs)
     })

@@ -213,6 +213,21 @@ export async function submitVerification(input: {
     return { success: true }
 }
 
+/**
+ * Vendeur : renouvelle sa connexion côté serveur (à partir des cookies) et renvoie SON propre
+ * jeton, pour l'envoi des photos. Secours quand le navigateur n'arrive pas à le renouveler
+ * (réseau lent, page restée en arrière-plan pendant la prise de photo).
+ */
+export async function getVerificationUploadSession(): Promise<{ token: string; expiresAt: number | null } | { error: 'logged_out' }> {
+    const supabase = await getSupabase()
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session?.access_token) return { error: 'logged_out' }
+    // Contrôle auprès de Supabase : le jeton correspond bien à un compte connecté.
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { error: 'logged_out' }
+    return { token: session.access_token, expiresAt: session.expires_at ?? null }
+}
+
 /** Délai avant de pouvoir relancer l'admin (une seule relance par demande). */
 const VERIFICATION_REMINDER_DELAY_MS = 24 * 60 * 60 * 1000
 

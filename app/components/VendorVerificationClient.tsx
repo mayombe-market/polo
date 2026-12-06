@@ -10,7 +10,7 @@ import {
     Building2, User, Bell,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { submitVerification, remindVerificationAdmin } from '@/app/actions/verifications'
+import { submitVerification, remindVerificationAdmin, getVerificationUploadSession } from '@/app/actions/verifications'
 import { compressDocumentPhoto } from '@/lib/compressImageForUpload'
 
 interface Props {
@@ -311,6 +311,7 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
         setIdPhoto(valid)
         setIdPhotoPreview(URL.createObjectURL(valid))
         preparePhoto('front', valid)
+        void warmToken()
     }
 
     const handleBackSelect = (file: File) => {
@@ -319,15 +320,52 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
         setIdPhotoBack(valid)
         setIdPhotoBackPreview(URL.createObjectURL(valid))
         preparePhoto('back', valid)
+        void warmToken()
     }
 
-    /** Jeton de session (avec délai max : le client Supabase peut rester bloqué sur mobile). */
-    const getAccessToken = async (): Promise<string | null> => {
+    /**
+     * Jeton de connexion pour l'envoi des photos.
+     * - préparé À L'AVANCE (ouverture de la page, retour sur l'onglet, choix d'une photo) :
+     *   sur réseau lent, le renouvellement peut prendre longtemps ;
+     * - au moment d'envoyer : jeton gardé s'il est encore valable, sinon renouvellement
+     *   navigateur, puis secours côté serveur (cookies) ;
+     * - « logged_out » seulement si le serveur confirme que la personne n'est plus connectée.
+     */
+    const tokenRef = useRef<{ token: string; exp: number } | null>(null)
+    const keepToken = (token?: string | null, expiresAt?: number | null) => {
+        if (token) tokenRef.current = { token, exp: (expiresAt ?? Math.floor(Date.now() / 1000) + 600) * 1000 }
+    }
+    const tokenIsFresh = () => !!tokenRef.current && tokenRef.current.exp - Date.now() > 120_000
+
+    const warmToken = async () => {
+        if (tokenIsFresh()) return
         try {
-            const { data } = await withTimeout(supabase.auth.getSession(), 15_000, 'SESSION_TIMEOUT')
-            return data.session?.access_token ?? null
+            const { data } = await withTimeout(supabase.auth.getSession(), 45_000, 'SESSION_TIMEOUT')
+            keepToken(data.session?.access_token, data.session?.expires_at)
+        } catch { /* on réessaiera à l'envoi */ }
+    }
+
+    useEffect(() => {
+        void warmToken()
+        const onVisible = () => { if (document.visibilityState === 'visible') void warmToken() }
+        document.addEventListener('visibilitychange', onVisible)
+        return () => document.removeEventListener('visibilitychange', onVisible)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+
+    const getAccessToken = async (): Promise<{ token: string } | { error: 'logged_out' | 'slow' }> => {
+        if (tokenIsFresh()) return { token: tokenRef.current!.token }
+        try {
+            const { data } = await withTimeout(supabase.auth.getSession(), 30_000, 'SESSION_TIMEOUT')
+            keepToken(data.session?.access_token, data.session?.expires_at)
+            if (tokenIsFresh()) return { token: tokenRef.current!.token }
+        } catch { /* secours serveur ci-dessous */ }
+        try {
+            const r = await withTimeout(getVerificationUploadSession(), 45_000, 'SERVER_SESSION_TIMEOUT')
+            if ('token' in r) { keepToken(r.token, r.expiresAt); return { token: r.token } }
+            return { error: 'logged_out' }
         } catch {
-            return null
+            return { error: 'slow' }
         }
     }
 
@@ -395,8 +433,19 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
         setSubmitting(true)
         setUploadProgress('Préparation des photos…')
         try {
-            const token = await getAccessToken()
-            if (!token) { toast.error('Session expirée. Reconnectez-vous puis réessayez.'); return }
+            const auth = await getAccessToken()
+            if ('error' in auth) {
+                if (auth.error === 'logged_out') {
+                    toast.error('Vous avez été déconnecté. Reconnectez-vous, puis renvoyez vos documents.', {
+                        duration: 15_000,
+                        action: { label: 'Me reconnecter', onClick: () => { window.location.href = '/login?next=' + encodeURIComponent('/vendor/verification') } },
+                    })
+                } else {
+                    toast.error('Connexion internet trop lente. Vos informations sont gardées : patientez un instant puis touchez à nouveau « Soumettre ».', { duration: 12_000 })
+                }
+                return
+            }
+            const token = auth.token
 
             // Photos allégées (souvent déjà prêtes : la compression a démarré au choix de la photo)
             const frontFile = await (prepRef.current.front ?? compressDocumentPhoto(idPhoto).catch(() => idPhoto))

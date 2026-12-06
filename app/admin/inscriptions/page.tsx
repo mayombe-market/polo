@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Loader2, UserX, Send, Eye, X, Store, ShoppingBag, CircleHelp, CheckCircle2, AlertTriangle } from 'lucide-react'
+import { Loader2, UserX, Send, Eye, X, Store, ShoppingBag, CircleHelp, CheckCircle2, AlertTriangle, Copy } from 'lucide-react'
 import { toast } from 'sonner'
 import {
     adminListIncompleteSignups,
@@ -198,6 +198,14 @@ export default function AdminInscriptionsPage() {
                                 <div className="min-w-0 flex-1">
                                     <div className="flex flex-wrap items-center gap-2 mb-1.5">
                                         <span className="font-bold text-slate-900 dark:text-white break-all">{r.email}</span>
+                                        <button
+                                            type="button"
+                                            onClick={() => { void navigator.clipboard.writeText(r.email).then(() => toast.success('E-mail copié'), () => toast.error('Copie impossible')) }}
+                                            aria-label={`Copier ${r.email}`}
+                                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                                        >
+                                            <Copy size={12} aria-hidden="true" /> Copier
+                                        </button>
                                         <IntentBadge intent={r.intent} />
                                     </div>
                                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">

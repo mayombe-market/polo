@@ -47,6 +47,7 @@ import { SYSTEM_FONT_STACK } from '@/lib/systemFontStack'
 import CloudinaryImage from '@/app/components/CloudinaryImage'
 import MessagesPanel from './MessagesPanel'
 import VerificationBanner from './VerificationBanner'
+import FreeAdBanner from './FreeAdBanner'
 import { LimitWarning, PricingSection, SubscriptionCheckout, getPlanMaxProducts, getPlanName, PLANS } from './SellerSubscription'
 import { ImmoPricingSection, ImmoReactivationOverlay, ImmoUpgradeOverlay } from './ImmoSubscription'
 import { HotelUpgradeOverlay, HotelReactivationOverlay } from './HotelSubscription'
@@ -918,6 +919,11 @@ export default function DashboardClient({ products: initialProducts, profile, us
 
                 {/* Bannière vérification */}
                 <VerificationBanner verificationStatus={profile?.verification_status} />
+
+                {/* Pubs offertes (FEATURES.freeAds) */}
+                {(activePage === 'dashboard' || activePage === 'products') && (
+                    <FreeAdBanner hasProducts={(products || []).length > 0} />
+                )}
 
                 {/* Bannière plan différé */}
                 {pendingPlan && subscriptionStatus === 'active' && (() => {

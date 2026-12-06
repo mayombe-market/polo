@@ -62,8 +62,6 @@ export default function CompleteProfilePage() {
     const [city, setCity] = useState('')
     /** CGU générales — toujours requises */
     const [acceptGeneralTerms, setAcceptGeneralTerms] = useState(false)
-    /** Conditions acheteur — si rôle acheteur */
-    const [acceptClientTerms, setAcceptClientTerms] = useState(false)
     /** Conditions vendeur — si rôle vendeur (signature) */
     const [acceptVendorTerms, setAcceptVendorTerms] = useState(false)
     const [loading, setLoading] = useState(false)
@@ -239,17 +237,13 @@ export default function CompleteProfilePage() {
             return
         }
 
-        if (!acceptGeneralTerms) {
+        // Acheteur : l'accord est donné en cliquant sur « Valider » (phrase affichée au-dessus du bouton)
+        if (role === 'vendor' && !acceptGeneralTerms) {
             setError('Veuillez lire et accepter les conditions générales d’utilisation.')
             setLoading(false)
             return
         }
 
-        if (role === 'buyer' && !acceptClientTerms) {
-            setError('Veuillez accepter les conditions d’utilisation spécifiques aux acheteurs.')
-            setLoading(false)
-            return
-        }
 
         if (role === 'vendor' && !acceptVendorTerms) {
             setError('Veuillez accepter les conditions d’utilisation vendeur (contrat).')
@@ -318,7 +312,7 @@ export default function CompleteProfilePage() {
                 email: user.email,
                 first_name: firstName.trim(),
                 last_name: lastName.trim(),
-                full_name: `${firstName.trim()} ${lastName.trim()}`,
+                full_name: `${firstName.trim()} ${lastName.trim()}`.trim(),
                 phone: fullPhone,
                 city: city.trim(),
                 country: selectedCountry.code,
@@ -878,20 +872,21 @@ export default function CompleteProfilePage() {
                                 type="text"
                                 value={firstName}
                                 onChange={(e) => setFirstName(e.target.value)}
-                                className="w-full p-3 border dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-green-500 bg-white dark:bg-slate-800 dark:text-white text-sm"
+                                autoComplete="given-name"
+                                className="w-full p-3 border dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-green-500 bg-white dark:bg-slate-800 dark:text-white text-base"
                                 required
                             />
                         </div>
                         <div>
                             <label className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">
-                                Nom *
+                                Nom <span className="font-medium text-gray-500">(facultatif)</span>
                             </label>
                             <input
                                 type="text"
                                 value={lastName}
                                 onChange={(e) => setLastName(e.target.value)}
-                                className="w-full p-3 border dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-green-500 bg-white dark:bg-slate-800 dark:text-white text-sm"
-                                required
+                                autoComplete="family-name"
+                                className="w-full p-3 border dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-green-500 bg-white dark:bg-slate-800 dark:text-white text-base"
                             />
                         </div>
                     </div>
@@ -1037,7 +1032,7 @@ export default function CompleteProfilePage() {
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => { setRole('vendor'); setAcceptClientTerms(false) }}
+                                    onClick={() => setRole('vendor')}
                                     className={`p-6 border-2 rounded-2xl transition-all text-left ${role === 'vendor' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20' : 'border-gray-200 dark:border-slate-700 hover:border-gray-300'}`}
                                 >
                                     <div className="text-3xl mb-3">🏪</div>
@@ -1117,7 +1112,8 @@ export default function CompleteProfilePage() {
                         </div>
                     )}
 
-                    {/* ENGAGEMENTS JURIDIQUES — après le formulaire */}
+                    {/* ENGAGEMENTS JURIDIQUES — vendeur : cases à cocher (contrat) */}
+                    {role === 'vendor' && (
                     <div className="space-y-4 p-5 bg-gray-50 dark:bg-slate-800/50 border border-gray-200 dark:border-slate-700 rounded-2xl">
                         <p className="text-[11px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
                             Engagements juridiques
@@ -1144,29 +1140,6 @@ export default function CompleteProfilePage() {
                             </span>
                         </label>
 
-                        {role === 'buyer' && (
-                            <label className="flex items-start gap-3 cursor-pointer">
-                                <input
-                                    type="checkbox"
-                                    checked={acceptClientTerms}
-                                    onChange={(e) => setAcceptClientTerms(e.target.checked)}
-                                    className="w-5 h-5 accent-emerald-600 rounded mt-0.5 flex-shrink-0"
-                                />
-                                <span className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-                                    J&apos;ai lu et j&apos;accepte les{' '}
-                                    <a
-                                        href={LEGAL_SIGNUP.conditionsAcheteur}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-emerald-600 dark:text-emerald-400 underline font-semibold hover:text-emerald-700"
-                                    >
-                                        conditions d&apos;utilisation acheteur
-                                    </a>
-                                    .
-                                </span>
-                            </label>
-                        )}
-
                         {role === 'vendor' && (
                             <label className="flex items-start gap-3 cursor-pointer">
                                 <input
@@ -1191,6 +1164,7 @@ export default function CompleteProfilePage() {
                             </label>
                         )}
                     </div>
+                    )}
 
                     {/* MESSAGE D'ERREUR */}
                     {error && (
@@ -1199,14 +1173,22 @@ export default function CompleteProfilePage() {
                         </div>
                     )}
 
+                    {/* Acheteur : accord donné en validant */}
+                    {role === 'buyer' && (
+                        <p className="text-xs text-gray-500 dark:text-gray-400 text-center leading-relaxed">
+                            En validant, vous acceptez les{' '}
+                            <a href={LEGAL_SIGNUP.cgu} target="_blank" rel="noopener noreferrer" className="underline font-semibold text-green-700 dark:text-green-400">conditions générales d&apos;utilisation</a>
+                            {' '}et les{' '}
+                            <a href={LEGAL_SIGNUP.conditionsAcheteur} target="_blank" rel="noopener noreferrer" className="underline font-semibold text-green-700 dark:text-green-400">conditions acheteur</a>.
+                        </p>
+                    )}
+
                     {/* BOUTON VALIDER */}
                     <button
                         type="submit"
                         disabled={
                             loading ||
-                            !acceptGeneralTerms ||
-                            (role === 'buyer' && !acceptClientTerms) ||
-                            (role === 'vendor' && !acceptVendorTerms) ||
+                            (role === 'vendor' && (!acceptGeneralTerms || !acceptVendorTerms)) ||
                             !city.trim() ||
                             (role === 'vendor' && !shopName.trim()) ||
                             !isPhoneValid

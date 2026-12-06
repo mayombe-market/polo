@@ -83,11 +83,11 @@ export default function ForgotPassword({ onEmailSent, onBack, compact }: ForgotP
     }
 
     const inputClass =
-        'w-full py-3.5 px-4 rounded-xl border-[1.5px] border-white/[0.06] bg-white/[0.03] text-[#F0ECE2] text-sm outline-none transition-colors focus:border-orange-500/30 placeholder:text-slate-600 box-border'
+        'w-full py-3.5 px-4 rounded-xl border-[1.5px] border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-base outline-none transition-colors focus:border-orange-400 placeholder:text-slate-400 box-border'
 
     const cardClass = compact
         ? ''
-        : 'max-w-md w-full mx-auto bg-slate-950 rounded-[28px] p-8 border border-white/[0.06] shadow-2xl'
+        : 'max-w-md w-full mx-auto bg-white dark:bg-slate-900 rounded-[28px] p-8 border border-slate-200 dark:border-slate-800 shadow-xl'
 
     const inner = (
         <div className={compact ? '' : cardClass} style={compact ? {} : { animation: shake ? 'authShakeX 0.4s ease' : undefined }}>
@@ -96,8 +96,8 @@ export default function ForgotPassword({ onEmailSent, onBack, compact }: ForgotP
                     <div className="w-16 h-16 rounded-2xl mx-auto mb-4 bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-3xl">
                         🔐
                     </div>
-                    <h1 className="text-[#F0ECE2] text-xl font-extrabold mb-1">Mot de passe oublié</h1>
-                    <p className="text-slate-500 text-[13px] leading-relaxed">
+                    <h1 className="text-slate-900 dark:text-white text-xl font-extrabold mb-1">Mot de passe oublié</h1>
+                    <p className="text-slate-600 dark:text-slate-400 text-[13px] leading-relaxed">
                         Nous vous enverrons un lien pour choisir un nouveau mot de passe.
                     </p>
                 </div>
@@ -105,8 +105,8 @@ export default function ForgotPassword({ onEmailSent, onBack, compact }: ForgotP
 
             {sent ? (
                 <div className="text-center space-y-4">
-                    <p className="text-green-400 text-sm font-semibold">
-                        Si un compte existe pour <span className="text-[#F0ECE2]">{email}</span>, vous recevrez un email sous peu.
+                    <p className="text-green-700 dark:text-green-400 text-sm font-semibold">
+                        Si un compte existe pour <span className="text-slate-900 dark:text-white">{email}</span>, vous recevrez un email sous peu.
                     </p>
                     <p className="text-slate-500 text-xs">Pensez à vérifier les courriers indésirables.</p>
                     {!compact && (
@@ -125,7 +125,7 @@ export default function ForgotPassword({ onEmailSent, onBack, compact }: ForgotP
                         <button
                             type="button"
                             onClick={onBack}
-                            className="w-full py-3 rounded-xl border border-white/[0.08] text-slate-400 text-sm font-semibold hover:text-slate-200 transition-colors bg-transparent cursor-pointer"
+                            className="w-full py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-semibold hover:text-slate-900 dark:hover:text-white transition-colors bg-transparent cursor-pointer"
                         >
                             ← Retour à la connexion
                         </button>
@@ -134,8 +134,8 @@ export default function ForgotPassword({ onEmailSent, onBack, compact }: ForgotP
             ) : (
                 <form onSubmit={handleSubmit} className="space-y-5">
                     <div>
-                        <label className="text-slate-500 text-[11px] font-semibold uppercase tracking-wider mb-1.5 block">
-                            📧 Email
+                        <label className="text-slate-600 dark:text-slate-400 text-xs font-bold mb-1.5 block">
+                            Adresse e-mail
                         </label>
                         <input
                             ref={emailRef}
@@ -153,7 +153,7 @@ export default function ForgotPassword({ onEmailSent, onBack, compact }: ForgotP
                     </div>
 
                     {error && (
-                        <p className="text-red-200 text-xs font-medium text-center bg-red-950/50 border border-red-500/30 rounded-xl py-2 px-3 leading-snug">
+                        <p role="alert" className="text-red-700 dark:text-red-200 text-xs font-medium text-center bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-500/30 rounded-xl py-2 px-3 leading-snug">
                             {error}
                         </p>
                     )}
@@ -179,7 +179,7 @@ export default function ForgotPassword({ onEmailSent, onBack, compact }: ForgotP
                         <button
                             type="button"
                             onClick={onBack}
-                            className="w-full bg-transparent border-none text-slate-500 text-[13px] font-medium cursor-pointer py-1 hover:text-slate-300 transition-colors"
+                            className="w-full bg-transparent border-none text-slate-600 dark:text-slate-400 text-[13px] font-medium cursor-pointer py-1 hover:text-slate-900 dark:hover:text-slate-200 transition-colors"
                         >
                             ← Retour à la connexion
                         </button>
@@ -187,7 +187,7 @@ export default function ForgotPassword({ onEmailSent, onBack, compact }: ForgotP
 
                     {!compact && !onBack && (
                         <p className="text-center">
-                            <Link href="/" className="text-orange-400 text-sm font-semibold hover:text-orange-300 no-underline">
+                            <Link href="/" className="text-orange-600 dark:text-orange-400 text-sm font-semibold hover:text-orange-700 no-underline">
                                 ← Retour à l&apos;accueil
                             </Link>
                         </p>

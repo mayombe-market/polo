@@ -18,7 +18,7 @@ function LoginContent() {
     }, [user, router, next])
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center p-4">
+        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-4">
             <AuthModal isOpen={true} onClose={() => router.back()} nextPath={next} />
         </div>
     )

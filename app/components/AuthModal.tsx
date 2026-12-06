@@ -5,7 +5,7 @@ import { withTimeout } from '@/lib/supabase-utils'
 import { NETWORK_TIMEOUT_MS } from '@/lib/networkTimeouts'
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
 import ForgotPassword from '@/app/components/ForgotPassword'
-import { PasswordPolicyChecklist } from '@/app/components/PasswordPolicyChecklist'
+import { Eye, EyeOff, Loader2, Mail, X, AlertCircle } from 'lucide-react'
 import { translateAuthErrorMessage } from '@/lib/authErrorMessages'
 import { FEATURES } from '@/lib/featureFlags'
 
@@ -26,9 +26,9 @@ function Toast({ message, type, onClose }: { message: string; type: 'success' | 
     }, [onClose])
 
     const config = {
-        success: { icon: '✅', bg: 'bg-green-500/10', border: 'border-green-500/25', text: 'text-green-400' },
-        error: { icon: '❌', bg: 'bg-red-500/10', border: 'border-red-500/25', text: 'text-red-200' },
-        info: { icon: 'ℹ️', bg: 'bg-blue-500/10', border: 'border-blue-500/25', text: 'text-blue-400' },
+        success: { icon: '✅', bg: 'bg-white dark:bg-slate-900', border: 'border-green-300', text: 'text-green-800 dark:text-green-300' },
+        error: { icon: '❌', bg: 'bg-white dark:bg-slate-900', border: 'border-red-300', text: 'text-red-700 dark:text-red-300' },
+        info: { icon: 'ℹ️', bg: 'bg-white dark:bg-slate-900', border: 'border-blue-300', text: 'text-blue-800 dark:text-blue-300' },
     }[type]
 
     return (
@@ -79,73 +79,66 @@ function SuccessScreen({ userName, onContinue }: { userName: string; onContinue:
 }
 
 // ═══════════════════════════════════════════════
-// PASSWORD FIELD with toggle + strength indicator
+// CHAMP MOT DE PASSE (afficher / masquer)
 // ═══════════════════════════════════════════════
 function PasswordField({
     value,
     onChange,
     onKeyDown,
-    showPolicyChecklist,
+    isSignup,
 }: {
     value: string
     onChange: (v: string) => void
     onKeyDown: (e: React.KeyboardEvent) => void
-    showPolicyChecklist?: boolean
+    isSignup?: boolean
 }) {
     const [show, setShow] = useState(false)
-
-    const getStrengthColor = (length: number) => {
-        if (length >= 10) return 'bg-green-500'
-        if (length >= 8) return 'bg-orange-400'
-        return 'bg-red-500'
-    }
+    const ok = value.length >= 8
 
     return (
         <div>
-            <label className="text-slate-500 text-[11px] font-semibold uppercase tracking-wider mb-1.5 block">
-                🔒 Mot de passe
+            <label htmlFor="auth-password" className="text-slate-600 dark:text-slate-400 text-xs font-bold mb-1.5 block">
+                {isSignup ? 'Choisissez un mot de passe' : 'Mot de passe'}
             </label>
             <div className="relative">
                 <input
+                    id="auth-password"
                     type={show ? 'text' : 'password'}
                     value={value}
                     onChange={e => onChange(e.target.value)}
                     onKeyDown={onKeyDown}
-                    placeholder="••••••••"
-                    className="w-full py-3.5 pl-4 pr-12 rounded-xl border-[1.5px] border-white/[0.06] bg-white/[0.03] text-[#F0ECE2] text-sm outline-none transition-colors focus:border-orange-500/30 placeholder:text-slate-600 box-border"
+                    autoComplete={isSignup ? 'new-password' : 'current-password'}
+                    placeholder={isSignup ? '8 caractères minimum' : '••••••••'}
+                    className={INPUT_CLASS + ' pr-12'}
                 />
                 <button
                     type="button"
                     onClick={() => setShow(!show)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 bg-transparent border-none cursor-pointer text-slate-500 text-lg p-1"
+                    aria-label={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center bg-transparent border-none cursor-pointer text-slate-500 hover:text-slate-800 dark:hover:text-white"
                 >
-                    {show ? '🙈' : '👁'}
+                    {show ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
             </div>
-            {/* Strength indicator */}
-            {value.length > 0 && (
-                <div className="flex gap-1 mt-1.5">
-                    {[1, 2, 3, 4].map(i => (
-                        <div
-                            key={i}
-                            className={`flex-1 h-[3px] rounded-sm transition-all duration-300 ${
-                                value.length >= i * 3 ? getStrengthColor(value.length) : 'bg-white/[0.06]'
-                            }`}
-                        />
-                    ))}
-                </div>
-            )}
-            {showPolicyChecklist && (
-                <div className="mt-2.5 pt-2 border-t border-white/[0.06]">
-                    <PasswordPolicyChecklist password={value} />
-                </div>
+            {isSignup && value.length > 0 && (
+                <p role="status" aria-live="polite" className={`text-xs mt-1.5 font-medium ${ok ? 'text-green-600 dark:text-green-400' : 'text-slate-500'}`}>
+                    {ok ? '✓ Mot de passe valide' : `Encore ${8 - value.length} caractère${8 - value.length > 1 ? 's' : ''}`}
+                </p>
             )}
         </div>
     )
 }
 
+const INPUT_CLASS =
+    'w-full py-3.5 px-4 rounded-xl border-[1.5px] border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-base outline-none transition-colors focus:border-orange-400 focus:bg-white dark:focus:bg-slate-800 placeholder:text-slate-400 box-border'
+
+const PRIMARY_BTN =
+    'w-full py-4 rounded-2xl border-none text-white text-[15px] font-bold cursor-pointer flex items-center justify-center gap-2.5 bg-orange-500 hover:bg-orange-600 shadow-lg shadow-orange-500/25 transition-colors disabled:opacity-60 disabled:cursor-wait'
+
+const RESEND_DELAY_S = 60
+
 // ═══════════════════════════════════════════════
-// AUTH MODAL (bottom-sheet style)
+// AUTH MODAL (bottom-sheet)
 // ═══════════════════════════════════════════════
 interface AuthModalProps {
     isOpen: boolean
@@ -165,8 +158,14 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null)
     const [showSuccess, setShowSuccess] = useState(false)
     const [successName, setSuccessName] = useState('')
-    const [emailSent, setEmailSent] = useState(false)
+    /** Étape « tapez le code reçu par e-mail » (inscription) */
+    const [codeStep, setCodeStep] = useState(false)
+    const [code, setCode] = useState('')
+    const [resendIn, setResendIn] = useState(0)
+    /** Connexion refusée car e-mail pas encore confirmé */
+    const [needsConfirm, setNeedsConfirm] = useState(false)
     const emailRef = useRef<HTMLInputElement>(null)
+    const codeRef = useRef<HTMLInputElement>(null)
 
     const supabase = getSupabaseBrowserClient()
 
@@ -181,10 +180,21 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
             setClosing(false)
             setError('')
             setLoading(false)
-            setEmailSent(false)
+            setNeedsConfirm(false)
             setTimeout(() => emailRef.current?.focus(), 300)
         }
     }, [isOpen, mode])
+
+    // Compte à rebours « Renvoyer le code »
+    useEffect(() => {
+        if (resendIn <= 0) return
+        const t = setTimeout(() => setResendIn(n => n - 1), 1000)
+        return () => clearTimeout(t)
+    }, [resendIn])
+
+    useEffect(() => {
+        if (codeStep) setTimeout(() => codeRef.current?.focus(), 250)
+    }, [codeStep])
 
     if (!isOpen && !closing) return null
 
@@ -202,10 +212,89 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
         if (e.key === 'Enter' && !loading) handleAuth()
     }
 
+    const switchMode = (m: 'login' | 'signup' | 'forgot') => {
+        setMode(m)
+        setError('')
+        setNeedsConfirm(false)
+        if (m !== 'login') setPassword('')
+    }
+
+    /** Envoie (ou renvoie) le code de confirmation d'inscription. */
+    const sendSignupCode = async () => {
+        const { error } = await withTimeout(supabase.auth.resend({
+            type: 'signup',
+            email: email.trim(),
+            options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath || '/complete-profile')}` },
+        }), NETWORK_TIMEOUT_MS)
+        if (error) throw error
+        setResendIn(RESEND_DELAY_S)
+    }
+
+    const handleResend = async () => {
+        if (resendIn > 0 || loading) return
+        setLoading(true)
+        setError('')
+        try {
+            await sendSignupCode()
+            setToast({ message: `Nouveau code envoyé à ${email.trim()}`, type: 'info' })
+        } catch (err: any) {
+            setError(translateAuthErrorMessage(String(err?.message || '')))
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    /** Connexion refusée (e-mail non confirmé) → on envoie un code et on passe à l'étape code. */
+    const handleConfirmFromLogin = async () => {
+        setLoading(true)
+        setError('')
+        try {
+            await sendSignupCode()
+            setNeedsConfirm(false)
+            setCodeStep(true)
+        } catch (err: any) {
+            setError(translateAuthErrorMessage(String(err?.message || '')))
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    const handleVerifyCode = async () => {
+        const token = code.replace(/\D/g, '')
+        if (token.length < 6) {
+            setError('Tapez le code à 6 chiffres reçu par e-mail.')
+            triggerShake()
+            return
+        }
+        setLoading(true)
+        setError('')
+        try {
+            const { data, error } = await withTimeout(supabase.auth.verifyOtp({
+                email: email.trim(),
+                token,
+                type: 'signup',
+            }), NETWORK_TIMEOUT_MS)
+            if (error) throw error
+            if (!data?.session) throw new Error('no session')
+            localStorage.setItem('mayombe_email', email.trim())
+            // Compte confirmé et connecté : on complète le profil (ou on suit le chemin demandé)
+            window.location.href = nextPath || '/complete-profile'
+        } catch (err: any) {
+            const msg = String(err?.message || '').toLowerCase()
+            setError(
+                msg.includes('expired') || msg.includes('invalid') || msg.includes('token') || msg === 'no session'
+                    ? 'Code incorrect ou expiré. Vérifiez-le ou demandez un nouveau code.'
+                    : translateAuthErrorMessage(String(err?.message || '')),
+            )
+            triggerShake()
+            setLoading(false)
+        }
+    }
+
     const handleAuth = async () => {
         // Validation client
         if (!email.trim() || !email.includes('@')) {
-            setError('Entrez une adresse email valide')
+            setError('Entrez une adresse e-mail valide')
             triggerShake()
             return
         }
@@ -217,18 +306,19 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
 
         setLoading(true)
         setError('')
+        setNeedsConfirm(false)
 
         try {
             if (mode === 'login') {
                 // CONNEXION
                 const { data, error } = await withTimeout(supabase.auth.signInWithPassword({
-                    email,
+                    email: email.trim(),
                     password,
                 }), NETWORK_TIMEOUT_MS)
                 if (error) throw error
 
                 // Remember me
-                localStorage.setItem('mayombe_email', email)
+                localStorage.setItem('mayombe_email', email.trim())
 
                 // Récupérer le profil pour le nom et la redirection
                 let profile: any = null
@@ -243,20 +333,20 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
                     // Profil pas encore créé ou timeout — on continue
                 }
 
-                const displayName = profile?.full_name || profile?.first_name || profile?.store_name || profile?.shop_name || email.split('@')[0]
+                const displayName = profile?.first_name || profile?.full_name || profile?.store_name || profile?.shop_name || email.split('@')[0]
                 setSuccessName(displayName)
                 setShowSuccess(true)
                 handleClose()
 
-                // Stocker le rôle pour la redirection après le success screen
-                localStorage.setItem('_auth_redirect_role', profile?.role || 'buyer')
+                // Pas encore de profil → le compléter
+                localStorage.setItem('_auth_redirect_role', profile?.first_name ? (profile?.role || 'buyer') : 'new')
 
             } else {
                 // INSCRIPTION
                 const callbackNext = nextPath || '/complete-profile'
                 const redirectUrl = `${window.location.origin}/auth/callback?next=${encodeURIComponent(callbackNext)}`
                 const { data, error } = await withTimeout(supabase.auth.signUp({
-                    email,
+                    email: email.trim(),
                     password,
                     options: {
                         emailRedirectTo: redirectUrl,
@@ -265,21 +355,33 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
                 if (error) throw error
 
                 if (data?.user?.identities?.length === 0) {
-                    setError('Cet email est déjà utilisé. Connectez-vous ou réinitialisez votre mot de passe.')
+                    setError('Cet e-mail a déjà un compte. Connectez-vous, ou utilisez « Mot de passe oublié ».')
                     triggerShake()
                     return
                 }
 
-                // Remember me
-                localStorage.setItem('mayombe_email', email)
+                // Confirmation désactivée côté Supabase : déjà connecté
+                if (data?.session) {
+                    localStorage.setItem('mayombe_email', email.trim())
+                    window.location.href = callbackNext
+                    return
+                }
 
+                localStorage.setItem('mayombe_email', email.trim())
                 setPassword('')
-                setEmailSent(true)
+                setCode('')
+                setResendIn(RESEND_DELAY_S)
+                setCodeStep(true)
             }
         } catch (err: any) {
             console.error('Erreur auth:', err)
             const msg = (err?.message || '') as string
-            setError(translateAuthErrorMessage(msg))
+            if (mode === 'login' && msg.toLowerCase().includes('email not confirmed')) {
+                setNeedsConfirm(true)
+                setError('Votre adresse e-mail n’est pas encore confirmée.')
+            } else {
+                setError(translateAuthErrorMessage(msg))
+            }
             triggerShake()
         } finally {
             setLoading(false)
@@ -291,7 +393,9 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
         const role = localStorage.getItem('_auth_redirect_role') || 'buyer'
         localStorage.removeItem('_auth_redirect_role')
 
-        if (role === 'vendor') {
+        if (role === 'new') {
+            window.location.href = '/complete-profile'
+        } else if (role === 'vendor') {
             window.location.href = '/vendor/dashboard'
         } else if (role === 'admin') {
             window.location.href = '/admin/orders'
@@ -300,7 +404,6 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
         } else if (role === 'comptable') {
             window.location.href = '/comptable'
         } else if (nextPath) {
-            // Acheteur existant ou nouvel utilisateur — suivre le chemin demandé
             window.location.href = nextPath
         } else {
             onClose()
@@ -308,9 +411,9 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
     }
 
     const titles = {
-        login: { title: 'Bon retour ! 👋', sub: 'Connectez-vous à votre compte' },
-        signup: { title: 'Créer un compte ✨', sub: 'Rejoignez la communauté' },
-        forgot: { title: 'Mot de passe oublié 🔐', sub: 'Entrez votre email pour réinitialiser' },
+        login: { title: 'Bon retour !', sub: 'Connectez-vous à votre compte Mayombe Market' },
+        signup: { title: 'Créer un compte', sub: 'Gratuit, en moins d’une minute' },
+        forgot: { title: 'Mot de passe oublié', sub: 'Recevez un lien pour en choisir un nouveau' },
     }
 
     return (
@@ -327,76 +430,137 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
             {(isOpen || closing) && (
                 <div
                     onClick={handleClose}
-                    className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 backdrop-blur-lg"
+                    className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm"
                     style={{
                         opacity: closing ? 0 : 1,
                         transition: 'opacity 0.3s ease',
                     }}
                 >
                     <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="auth-title"
                         onClick={e => e.stopPropagation()}
-                        className="bg-slate-950 rounded-t-[28px] px-6 pt-2 max-w-[440px] w-full max-h-[85vh] overflow-y-auto border border-white/[0.06] border-b-0 shadow-2xl"
+                        className="relative bg-white dark:bg-slate-900 rounded-t-[28px] sm:rounded-[28px] px-6 pt-2 max-w-[440px] w-full max-h-[90vh] overflow-y-auto border border-slate-200 dark:border-slate-800 sm:border-b border-b-0 shadow-2xl"
                         style={{
                             transform: closing ? 'translateY(100%)' : 'translateY(0)',
                             transition: 'transform 0.35s cubic-bezier(0.16, 1, 0.3, 1)',
                             animation: shake ? 'authShakeX 0.4s ease' : 'none',
-                            paddingBottom: 'max(3rem, env(safe-area-inset-bottom, 3rem))',
+                            paddingBottom: 'max(2rem, env(safe-area-inset-bottom, 2rem))',
                         }}
                     >
-                        {/* Handle bar */}
-                        <div className="w-10 h-1 rounded-full bg-white/15 mx-auto mt-2 mb-6" />
+                        {/* Handle bar + fermer */}
+                        <div className="w-10 h-1 rounded-full bg-slate-200 dark:bg-slate-700 mx-auto mt-2 mb-4 sm:hidden" />
+                        <button
+                            type="button"
+                            onClick={handleClose}
+                            aria-label="Fermer"
+                            className="absolute right-4 top-4 w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer border-none"
+                        >
+                            <X size={18} />
+                        </button>
 
-                        {/* Title */}
-                        <div className="text-center mb-6">
-                            <h2 className="text-[#F0ECE2] text-2xl font-extrabold mb-1">
-                                {titles[mode].title}
-                            </h2>
-                            <p className="text-slate-600 text-[13px]">{titles[mode].sub}</p>
-                        </div>
-
-                        {/* Écran de confirmation email après inscription */}
-                        {emailSent ? (
-                            <div className="text-center py-6 space-y-5">
-                                <div className="w-20 h-20 rounded-full mx-auto bg-orange-500/10 border-2 border-orange-500/30 flex items-center justify-center text-4xl">
-                                    ✉️
+                        {codeStep ? (
+                            /* ── Étape code : on reste dans la fenêtre ── */
+                            <div className="pt-6">
+                                <div className="w-16 h-16 rounded-2xl mx-auto mb-4 bg-orange-50 dark:bg-orange-500/10 border border-orange-200 dark:border-orange-500/30 flex items-center justify-center">
+                                    <Mail size={28} className="text-orange-500" />
                                 </div>
-                                <div>
-                                    <h3 className="text-[#F0ECE2] text-xl font-extrabold mb-2">
-                                        Vérifiez votre boîte mail !
-                                    </h3>
-                                    <p className="text-slate-400 text-sm leading-relaxed">
-                                        Un email de confirmation a été envoyé à
-                                    </p>
-                                    <p className="text-orange-400 font-bold text-sm mt-1">{email}</p>
-                                </div>
-                                <div className="bg-amber-950/40 border border-amber-500/30 rounded-xl px-4 py-3">
-                                    <p className="text-amber-200 text-xs font-semibold leading-relaxed">
-                                        ⚠️ Pensez à vérifier vos <strong>spams</strong> et <strong>courriers indésirables</strong> si vous ne voyez pas l&apos;email.
-                                    </p>
-                                </div>
-                                <p className="text-slate-500 text-xs leading-relaxed">
-                                    Cliquez sur le lien dans l&apos;email pour activer votre compte et finaliser votre inscription.
+                                <h2 id="auth-title" className="text-slate-900 dark:text-white text-2xl font-extrabold text-center mb-1">
+                                    Vérifiez votre e-mail
+                                </h2>
+                                <p className="text-slate-600 dark:text-slate-400 text-sm text-center leading-relaxed mb-5">
+                                    Nous avons envoyé un code à<br />
+                                    <span className="font-bold text-slate-900 dark:text-white">{email.trim()}</span>
                                 </p>
-                                <button
-                                    type="button"
-                                    onClick={handleClose}
-                                    className="w-full py-4 rounded-[14px] border-none text-white text-[15px] font-bold cursor-pointer transition-transform hover:scale-[1.02]"
-                                    style={{
-                                        background: 'linear-gradient(135deg, #E8A838, #D4782F)',
-                                        boxShadow: '0 8px 24px rgba(232,168,56,0.25)',
-                                    }}
-                                >
-                                    OK, j&apos;ai compris
+
+                                {error && <ErrorBox message={error} />}
+
+                                <label htmlFor="auth-code" className="text-slate-600 dark:text-slate-400 text-xs font-bold mb-1.5 block">
+                                    Code reçu par e-mail
+                                </label>
+                                <input
+                                    ref={codeRef}
+                                    id="auth-code"
+                                    type="text"
+                                    inputMode="numeric"
+                                    autoComplete="one-time-code"
+                                    maxLength={8}
+                                    value={code}
+                                    onChange={e => { setCode(e.target.value.replace(/\D/g, '').slice(0, 8)); if (error) setError('') }}
+                                    onKeyDown={e => { if (e.key === 'Enter' && !loading) void handleVerifyCode() }}
+                                    placeholder="123456"
+                                    className={INPUT_CLASS + ' text-center text-2xl font-bold tracking-[0.4em] font-mono'}
+                                />
+
+                                <button type="button" onClick={() => void handleVerifyCode()} disabled={loading} className={PRIMARY_BTN + ' mt-4'}>
+                                    {loading && <Loader2 size={18} className="animate-spin" />}
+                                    {loading ? 'Vérification…' : 'Valider'}
                                 </button>
+
+                                <div className="mt-4 flex items-center justify-between text-[13px]">
+                                    <button
+                                        type="button"
+                                        onClick={() => void handleResend()}
+                                        disabled={resendIn > 0 || loading}
+                                        className="bg-transparent border-none p-0 font-bold text-orange-600 dark:text-orange-400 cursor-pointer disabled:text-slate-400 disabled:cursor-default"
+                                    >
+                                        {resendIn > 0 ? `Renvoyer le code (${resendIn} s)` : 'Renvoyer le code'}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => { setCodeStep(false); setCode(''); setError(''); setMode('signup') }}
+                                        className="bg-transparent border-none p-0 font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                                    >
+                                        Changer d&apos;e-mail
+                                    </button>
+                                </div>
+
+                                <p className="mt-5 text-xs text-slate-500 dark:text-slate-400 text-center leading-relaxed">
+                                    Pas reçu ? Regardez dans les <strong>courriers indésirables (spams)</strong>.<br />
+                                    Vous pouvez aussi cliquer sur le lien dans l&apos;e-mail.
+                                </p>
                             </div>
                         ) : (
                         <>
-                        {/* Error message (login / signup uniquement) */}
-                        {error && mode !== 'forgot' && (
-                            <div className="bg-red-950/50 dark:bg-red-950/60 border border-red-500/30 rounded-xl px-3.5 py-2.5 mb-4 flex items-center gap-2 animate-auth-fadeDown">
-                                <span className="text-sm">⚠️</span>
-                                <span className="text-red-200 text-[13px] font-medium leading-snug">{error}</span>
+                        {/* Onglets Se connecter / Créer un compte */}
+                        {mode !== 'forgot' && (
+                            <div role="tablist" className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800 mt-12 sm:mt-14 mb-5">
+                                {(['login', 'signup'] as const).map(m => (
+                                    <button
+                                        key={m}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={mode === m}
+                                        onClick={() => switchMode(m)}
+                                        className={`py-2.5 rounded-xl text-sm font-bold border-none cursor-pointer transition-colors ${mode === m ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'bg-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'}`}
+                                    >
+                                        {m === 'login' ? 'Se connecter' : 'Créer un compte'}
+                                    </button>
+                                ))}
                             </div>
+                        )}
+
+                        {/* Title */}
+                        <div className={`text-center mb-5 ${mode === 'forgot' ? 'pt-12' : ''}`}>
+                            <h2 id="auth-title" className="text-slate-900 dark:text-white text-2xl font-extrabold mb-1">
+                                {titles[mode].title}
+                            </h2>
+                            <p className="text-slate-500 dark:text-slate-400 text-[13px]">{titles[mode].sub}</p>
+                        </div>
+
+                        {/* Erreur (login / signup) */}
+                        {error && mode !== 'forgot' && <ErrorBox message={error} />}
+
+                        {needsConfirm && mode === 'login' && (
+                            <button
+                                type="button"
+                                onClick={() => void handleConfirmFromLogin()}
+                                disabled={loading}
+                                className="w-full mb-4 py-3 rounded-xl border-2 border-orange-300 dark:border-orange-500/40 bg-orange-50 dark:bg-orange-500/10 text-orange-700 dark:text-orange-300 text-sm font-bold cursor-pointer disabled:opacity-60"
+                            >
+                                Recevoir un code pour confirmer mon e-mail
+                            </button>
                         )}
 
                         {mode === 'forgot' ? (
@@ -410,27 +574,27 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
                                             type: 'info',
                                         })
                                     }}
-                                    onBack={() => {
-                                        setMode('login')
-                                        setError('')
-                                    }}
+                                    onBack={() => switchMode('login')}
                                 />
                             </div>
                         ) : (
-                        /* Form fields */
-                        <div className="flex flex-col gap-3 mb-5">
-                                <div>
-                                <label className="text-slate-500 text-[11px] font-semibold uppercase tracking-wider mb-1.5 block">
-                                    📧 Email
+                        /* Champs */
+                        <div className="flex flex-col gap-3.5 mb-5">
+                            <div>
+                                <label htmlFor="auth-email" className="text-slate-600 dark:text-slate-400 text-xs font-bold mb-1.5 block">
+                                    Adresse e-mail
                                 </label>
                                 <input
                                     ref={emailRef}
+                                    id="auth-email"
                                     type="email"
+                                    inputMode="email"
+                                    autoComplete="email"
                                     value={email}
                                     onChange={e => { setEmail(e.target.value); if (error) setError('') }}
                                     onKeyDown={handleKeyDown}
                                     placeholder="votre@email.com"
-                                    className="w-full py-3.5 px-4 rounded-xl border-[1.5px] border-white/[0.06] bg-white/[0.03] text-[#F0ECE2] text-sm outline-none transition-colors focus:border-orange-500/30 placeholder:text-slate-600 box-border"
+                                    className={INPUT_CLASS}
                                 />
                             </div>
 
@@ -438,48 +602,34 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
                                 value={password}
                                 onChange={v => { setPassword(v); if (error) setError('') }}
                                 onKeyDown={handleKeyDown}
-                                showPolicyChecklist={mode === 'signup'}
+                                isSignup={mode === 'signup'}
                             />
                         </div>
                         )}
 
-                        {/* Forgot password link */}
+                        {/* Mot de passe oublié */}
                         {mode === 'login' && (
                             <div className="text-right mb-5 -mt-2">
                                 <button
-                                    onClick={() => { setMode('forgot'); setError(''); setPassword('') }}
-                                    className="bg-transparent border-none text-orange-400 text-xs font-semibold cursor-pointer p-0 hover:text-orange-300 transition-colors"
+                                    type="button"
+                                    onClick={() => switchMode('forgot')}
+                                    className="bg-transparent border-none text-orange-600 dark:text-orange-400 text-[13px] font-semibold cursor-pointer p-0 hover:underline"
                                 >
                                     Mot de passe oublié ?
                                 </button>
                             </div>
                         )}
 
-                        {/* Submit button (login / signup) */}
+                        {/* Bouton principal */}
                         {mode !== 'forgot' && (
-                            <button
-                                onClick={handleAuth}
-                                disabled={loading}
-                                className="w-full py-4 rounded-[14px] border-none text-white text-[15px] font-bold cursor-pointer flex items-center justify-center gap-2.5 relative overflow-hidden transition-all duration-300 disabled:cursor-wait"
-                                style={{
-                                    background: loading
-                                        ? 'rgba(232,168,56,0.3)'
-                                        : 'linear-gradient(135deg, #E8A838, #D4782F)',
-                                    boxShadow: loading ? 'none' : '0 8px 24px rgba(232,168,56,0.25)',
-                                }}
-                            >
-                                {loading && (
-                                    <div className="w-5 h-5 rounded-full border-[2.5px] border-white/20 border-t-white animate-spin" />
-                                )}
+                            <button type="button" onClick={handleAuth} disabled={loading} className={PRIMARY_BTN}>
+                                {loading && <Loader2 size={18} className="animate-spin" />}
                                 <span>
                                     {loading
-                                        ? (mode === 'login' ? 'Connexion...' : 'Création...')
+                                        ? (mode === 'login' ? 'Connexion…' : 'Création…')
                                         : (mode === 'login' ? 'Se connecter' : 'Créer mon compte')
                                     }
                                 </span>
-                                {loading && (
-                                    <div className="absolute bottom-0 left-0 h-[3px] bg-white/40 rounded-r-sm animate-auth-progress" />
-                                )}
                             </button>
                         )}
 
@@ -487,9 +637,9 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
                         {FEATURES.googleSignIn && mode !== 'forgot' && (
                             <>
                                 <div className="flex items-center gap-3 my-4">
-                                    <div className="flex-1 h-px bg-slate-700" />
+                                    <div className="flex-1 h-px bg-slate-200 dark:bg-slate-700" />
                                     <span className="text-[11px] text-slate-500 font-semibold">OU</span>
-                                    <div className="flex-1 h-px bg-slate-700" />
+                                    <div className="flex-1 h-px bg-slate-200 dark:bg-slate-700" />
                                 </div>
                                 <button
                                     type="button"
@@ -499,7 +649,7 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
                                             options: { redirectTo: `${window.location.origin}/complete-profile` },
                                         })
                                     }}
-                                    className="w-full py-3.5 rounded-[14px] border border-slate-700 bg-white/5 hover:bg-white/10 text-white text-sm font-semibold flex items-center justify-center gap-3 transition-colors"
+                                    className="w-full py-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-white text-sm font-semibold flex items-center justify-center gap-3 transition-colors cursor-pointer"
                                 >
                                     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
                                         <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -512,37 +662,10 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
                             </>
                         )}
 
-                        {/* Switch mode */}
-                        {mode !== 'forgot' && (
-                            <div className="text-center mt-5 pb-2">
-                                {mode === 'login' ? (
-                                    <p className="text-slate-600 text-[13px]">
-                                        Pas encore de compte ?{' '}
-                                        <button
-                                            onClick={() => { setMode('signup'); setError(''); setPassword('') }}
-                                            className="bg-transparent border-none text-orange-400 font-bold cursor-pointer text-[13px] p-0 hover:text-orange-300 transition-colors"
-                                        >
-                                            Inscrivez-vous
-                                        </button>
-                                    </p>
-                                ) : (
-                                    <p className="text-slate-600 text-[13px]">
-                                        Déjà un compte ?{' '}
-                                        <button
-                                            onClick={() => { setMode('login'); setError('') }}
-                                            className="bg-transparent border-none text-orange-400 font-bold cursor-pointer text-[13px] p-0 hover:text-orange-300 transition-colors"
-                                        >
-                                            Connectez-vous
-                                        </button>
-                                    </p>
-                                )}
-                            </div>
-                        )}
-
                         {/* Info inscription */}
                         {mode === 'signup' && (
-                            <p className="text-[11px] text-slate-600 text-center mt-2 leading-relaxed">
-                                Un email de confirmation vous sera envoyé pour activer votre compte.
+                            <p className="text-xs text-slate-500 dark:text-slate-400 text-center mt-4 leading-relaxed">
+                                Vous recevrez un <strong>code à 6 chiffres</strong> par e-mail pour confirmer votre adresse.
                             </p>
                         )}
                         </>
@@ -559,43 +682,17 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
                     60% { transform: translateX(-5px); }
                     80% { transform: translateX(5px); }
                 }
-                @keyframes authFadeDown {
-                    from { opacity: 0; transform: translateY(-8px); }
-                    to { opacity: 1; transform: translateY(0); }
-                }
-                @keyframes authProgress {
-                    0% { width: 0%; }
-                    50% { width: 70%; }
-                    100% { width: 95%; }
-                }
-                @keyframes authPop {
-                    from { transform: scale(0); }
-                    to { transform: scale(1); }
-                }
-                @keyframes authCheck {
-                    to { opacity: 1; }
-                }
-                @keyframes authDash {
-                    to { stroke-dashoffset: 0; }
-                }
-                .animate-auth-fadeDown {
-                    animation: authFadeDown 0.3s ease;
-                }
-                .animate-auth-progress {
-                    animation: authProgress 1.5s ease-in-out;
-                }
-                .animate-auth-pop {
-                    animation: authPop 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-                }
-                .animate-auth-check {
-                    opacity: 0;
-                    animation: authCheck 0.5s 0.3s ease forwards;
-                }
-                .animate-auth-dash {
-                    animation: authDash 0.6s 0.4s ease forwards;
-                }
             `}</style>
         </>
+    )
+}
+
+function ErrorBox({ message }: { message: string }) {
+    return (
+        <div role="alert" className="bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-500/30 rounded-xl px-3.5 py-2.5 mb-4 flex items-start gap-2">
+            <AlertCircle size={16} className="text-red-600 dark:text-red-300 shrink-0 mt-0.5" aria-hidden="true" />
+            <span className="text-red-700 dark:text-red-200 text-[13px] font-medium leading-snug">{message}</span>
+        </div>
     )
 }
 

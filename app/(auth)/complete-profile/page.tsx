@@ -239,14 +239,14 @@ export default function CompleteProfilePage() {
 
         // Acheteur : l'accord est donné en cliquant sur « Valider » (phrase affichée au-dessus du bouton)
         if (role === 'vendor' && !acceptGeneralTerms) {
-            setError('Veuillez lire et accepter les conditions générales d’utilisation.')
+            setError('Veuillez cocher la case pour accepter les conditions.')
             setLoading(false)
             return
         }
 
 
         if (role === 'vendor' && !acceptVendorTerms) {
-            setError('Veuillez accepter les conditions d’utilisation vendeur (contrat).')
+            setError('Veuillez cocher la case pour accepter les conditions vendeur.')
             setLoading(false)
             return
         }
@@ -1014,34 +1014,7 @@ export default function CompleteProfilePage() {
                         )}
                     </div>
 
-                    {/* CHOIX DU RÔLE — affiché uniquement sur le parcours vendeur (?role=vendor) */}
-                    {isVendorPath && (
-                        <div>
-                            <label className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-4">
-                                Je suis *
-                            </label>
-                            <div className="grid md:grid-cols-2 gap-4">
-                                <button
-                                    type="button"
-                                    onClick={() => { setRole('buyer'); setShopName(''); setAcceptVendorTerms(false) }}
-                                    className={`p-6 border-2 rounded-2xl transition-all text-left ${role === 'buyer' ? 'border-green-500 bg-green-50 dark:bg-green-900/20' : 'border-gray-200 dark:border-slate-700 hover:border-gray-300'}`}
-                                >
-                                    <div className="text-3xl mb-3">🛍️</div>
-                                    <h3 className="font-bold text-gray-800 dark:text-white mb-1">Acheteur</h3>
-                                    <p className="text-sm text-gray-500 dark:text-gray-400">Je veux acheter des produits</p>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setRole('vendor')}
-                                    className={`p-6 border-2 rounded-2xl transition-all text-left ${role === 'vendor' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20' : 'border-gray-200 dark:border-slate-700 hover:border-gray-300'}`}
-                                >
-                                    <div className="text-3xl mb-3">🏪</div>
-                                    <h3 className="font-bold text-gray-800 dark:text-white mb-1">Vendeur</h3>
-                                    <p className="text-sm text-gray-500 dark:text-gray-400">Je veux vendre mes produits</p>
-                                </button>
-                            </div>
-                        </div>
-                    )}
+                    {/* Parcours « Devenir vendeur » : rôle vendeur déjà choisi (plus de question « Je suis ») */}
 
                     {/* SECTION VENDEUR — bordure bleue pour marquer la différence */}
                     {role === 'vendor' && (
@@ -1112,58 +1085,23 @@ export default function CompleteProfilePage() {
                         </div>
                     )}
 
-                    {/* ENGAGEMENTS JURIDIQUES — vendeur : cases à cocher (contrat) */}
+                    {/* ENGAGEMENTS JURIDIQUES — vendeur : une seule case (signature électronique) */}
                     {role === 'vendor' && (
-                    <div className="space-y-4 p-5 bg-gray-50 dark:bg-slate-800/50 border border-gray-200 dark:border-slate-700 rounded-2xl">
-                        <p className="text-[11px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
-                            Engagements juridiques
-                        </p>
-
-                        <label className="flex items-start gap-3 cursor-pointer">
+                        <label className="flex items-start gap-3 cursor-pointer p-4 bg-gray-50 dark:bg-slate-800/50 border border-gray-200 dark:border-slate-700 rounded-2xl">
                             <input
                                 type="checkbox"
-                                checked={acceptGeneralTerms}
-                                onChange={(e) => setAcceptGeneralTerms(e.target.checked)}
-                                className="w-5 h-5 accent-green-500 rounded mt-0.5 flex-shrink-0"
+                                checked={acceptGeneralTerms && acceptVendorTerms}
+                                onChange={(e) => { setAcceptGeneralTerms(e.target.checked); setAcceptVendorTerms(e.target.checked) }}
+                                className="w-5 h-5 accent-blue-600 rounded mt-0.5 flex-shrink-0"
                             />
                             <span className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-                                J&apos;ai lu et j&apos;accepte les{' '}
-                                <a
-                                    href={LEGAL_SIGNUP.cgu}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-green-600 dark:text-green-400 underline font-semibold hover:text-green-700"
-                                >
-                                    conditions générales d&apos;utilisation
-                                </a>{' '}
-                                (document contractuel).
+                                J&apos;accepte les{' '}
+                                <a href={LEGAL_SIGNUP.cgu} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline font-semibold">conditions générales</a>
+                                {' '}et les{' '}
+                                <a href={LEGAL_SIGNUP.conditionsVendeur} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline font-semibold">conditions vendeur</a>
+                                {' '}(engagement à respecter les règles de la marketplace).
                             </span>
                         </label>
-
-                        {role === 'vendor' && (
-                            <label className="flex items-start gap-3 cursor-pointer">
-                                <input
-                                    type="checkbox"
-                                    checked={acceptVendorTerms}
-                                    onChange={(e) => setAcceptVendorTerms(e.target.checked)}
-                                    className="w-5 h-5 accent-blue-600 rounded mt-0.5 flex-shrink-0"
-                                />
-                                <span className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-                                    J&apos;ai lu et j&apos;accepte les{' '}
-                                    <a
-                                        href={LEGAL_SIGNUP.conditionsVendeur}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-blue-600 dark:text-blue-400 underline font-semibold hover:text-blue-500"
-                                    >
-                                        conditions d&apos;utilisation vendeur
-                                    </a>{' '}
-                                    — engagement commercial et règles de la marketplace (signature électronique par
-                                    case à cocher).
-                                </span>
-                            </label>
-                        )}
-                    </div>
                     )}
 
                     {/* MESSAGE D'ERREUR */}

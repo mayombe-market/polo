@@ -5,7 +5,7 @@ import { withTimeout } from '@/lib/supabase-utils'
 import { NETWORK_TIMEOUT_MS } from '@/lib/networkTimeouts'
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
 import ForgotPassword from '@/app/components/ForgotPassword'
-import { Eye, EyeOff, Loader2, Mail, X, AlertCircle } from 'lucide-react'
+import { Eye, EyeOff, Loader2, Mail, X, AlertCircle, ShoppingBag, Store } from 'lucide-react'
 import { translateAuthErrorMessage } from '@/lib/authErrorMessages'
 import { FEATURES } from '@/lib/featureFlags'
 
@@ -147,8 +147,15 @@ interface AuthModalProps {
     nextPath?: string
 }
 
+/** Parcours « boutique » après inscription */
+const VENDOR_NEXT = '/complete-profile?role=vendor'
+
 function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthModalProps) {
     const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>(initialMode)
+    /** Inscription : « Acheter » ou « Vendre » (pré-choisi si on vient de « Devenir vendeur ») */
+    const [intent, setIntent] = useState<'buy' | 'sell'>(nextPath?.includes('role=vendor') ? 'sell' : 'buy')
+    /** Page après confirmation de l'e-mail */
+    const signupNext = intent === 'sell' ? VENDOR_NEXT : (nextPath || '/complete-profile')
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
     const [loading, setLoading] = useState(false)
@@ -224,7 +231,7 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
         const { error } = await withTimeout(supabase.auth.resend({
             type: 'signup',
             email: email.trim(),
-            options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath || '/complete-profile')}` },
+            options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(signupNext)}` },
         }), NETWORK_TIMEOUT_MS)
         if (error) throw error
         setResendIn(RESEND_DELAY_S)
@@ -277,8 +284,9 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
             if (error) throw error
             if (!data?.session) throw new Error('no session')
             localStorage.setItem('mayombe_email', email.trim())
-            // Compte confirmé et connecté : on complète le profil (ou on suit le chemin demandé)
-            window.location.href = nextPath || '/complete-profile'
+            // Compte confirmé et connecté : on complète le profil (boutique si « Vendre » a été choisi)
+            const wantsShop = intent === 'sell' || data.user?.user_metadata?.signup_intent === 'vendor'
+            window.location.href = wantsShop ? VENDOR_NEXT : (nextPath || '/complete-profile')
         } catch (err: any) {
             const msg = String(err?.message || '').toLowerCase()
             setError(
@@ -338,18 +346,25 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
                 setShowSuccess(true)
                 handleClose()
 
-                // Pas encore de profil → le compléter
-                localStorage.setItem('_auth_redirect_role', profile?.first_name ? (profile?.role || 'buyer') : 'new')
+                // Pas encore de profil → le compléter (en boutique si « Vendre » avait été choisi à l'inscription)
+                localStorage.setItem(
+                    '_auth_redirect_role',
+                    profile?.first_name
+                        ? (profile?.role || 'buyer')
+                        : data.user?.user_metadata?.signup_intent === 'vendor' ? 'new_vendor' : 'new',
+                )
 
             } else {
                 // INSCRIPTION
-                const callbackNext = nextPath || '/complete-profile'
+                const callbackNext = signupNext
                 const redirectUrl = `${window.location.origin}/auth/callback?next=${encodeURIComponent(callbackNext)}`
                 const { data, error } = await withTimeout(supabase.auth.signUp({
                     email: email.trim(),
                     password,
                     options: {
                         emailRedirectTo: redirectUrl,
+                        // Retenu avec le compte : même si le lien de l'e-mail s'ouvre ailleurs, on retrouve « Vendre »
+                        data: { signup_intent: intent === 'sell' ? 'vendor' : 'buyer' },
                     }
                 }), NETWORK_TIMEOUT_MS)
                 if (error) throw error
@@ -393,7 +408,9 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
         const role = localStorage.getItem('_auth_redirect_role') || 'buyer'
         localStorage.removeItem('_auth_redirect_role')
 
-        if (role === 'new') {
+        if (role === 'new_vendor') {
+            window.location.href = VENDOR_NEXT
+        } else if (role === 'new') {
             // Garder le parcours demandé (ex. « Devenir vendeur » → /complete-profile?role=vendor)
             window.location.href = nextPath?.startsWith('/complete-profile') ? nextPath : '/complete-profile'
         } else if (role === 'vendor') {
@@ -549,6 +566,39 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
                             </h2>
                             <p className="text-slate-500 dark:text-slate-400 text-[13px]">{titles[mode].sub}</p>
                         </div>
+
+                        {/* Inscription : acheter ou vendre */}
+                        {mode === 'signup' && (
+                            <div className="mb-5">
+                                <p id="auth-intent-label" className="text-slate-600 dark:text-slate-400 text-xs font-bold mb-1.5">Vous voulez…</p>
+                                <div role="radiogroup" aria-labelledby="auth-intent-label" className="grid grid-cols-2 gap-2">
+                                    {([
+                                        { id: 'buy' as const, icon: ShoppingBag, label: 'Acheter', sub: 'Commander des produits' },
+                                        { id: 'sell' as const, icon: Store, label: 'Vendre', sub: 'Ouvrir ma boutique' },
+                                    ]).map(o => {
+                                        const on = intent === o.id
+                                        const Icon = o.icon
+                                        return (
+                                            <button
+                                                key={o.id}
+                                                type="button"
+                                                role="radio"
+                                                aria-checked={on}
+                                                onClick={() => setIntent(o.id)}
+                                                className={`flex flex-col items-center gap-1 py-3 px-2 rounded-2xl border-2 cursor-pointer transition-colors ${on
+                                                    ? 'border-orange-500 bg-orange-50 dark:bg-orange-500/10'
+                                                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300'
+                                                    }`}
+                                            >
+                                                <Icon size={22} className={on ? 'text-orange-600 dark:text-orange-400' : 'text-slate-400'} aria-hidden="true" />
+                                                <span className={`text-sm font-extrabold ${on ? 'text-slate-900 dark:text-white' : 'text-slate-700 dark:text-slate-300'}`}>{o.label}</span>
+                                                <span className="text-[11px] text-slate-500 dark:text-slate-400">{o.sub}</span>
+                                            </button>
+                                        )
+                                    })}
+                                </div>
+                            </div>
+                        )}
 
                         {/* Erreur (login / signup) */}
                         {error && mode !== 'forgot' && <ErrorBox message={error} />}

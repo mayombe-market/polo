@@ -7,16 +7,25 @@ import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
 import {
     Shield, Upload, CreditCard, CheckCircle, Clock,
     XCircle, ArrowLeft, Loader2, BookOpen, MapPin, Navigation,
-    Building2, User,
+    Building2, User, Bell,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { submitVerification } from '@/app/actions/verifications'
+import { submitVerification, remindVerificationAdmin } from '@/app/actions/verifications'
 import { compressDocumentPhoto } from '@/lib/compressImageForUpload'
 
 interface Props {
     user: any
     profile: any
     existingVerification: any
+    /** Date de la relance déjà envoyée à l'admin pour cette demande (une seule par demande). */
+    reminderSentAt?: string | null
+}
+
+/** Délai avant de pouvoir relancer l'admin (identique au serveur). */
+const REMINDER_DELAY_MS = 24 * 60 * 60 * 1000
+
+function formatDayTime(iso: string): string {
+    return new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Brazzaville' })
 }
 
 const BUCKET = 'vendor-verifications'
@@ -213,12 +222,43 @@ function PhotoUploadZone({
 }
 
 // ── Composant principal ────────────────────────────────────────────────────
-export default function VendorVerificationClient({ user, profile, existingVerification }: Props) {
+export default function VendorVerificationClient({ user, profile, existingVerification, reminderSentAt }: Props) {
     const router = useRouter()
     const supabase = getSupabaseBrowserClient()
-    // « En attente » sans demande enregistrée (ancien envoi interrompu) : le vendeur doit pouvoir renvoyer
+    // La dernière demande fait foi :
+    // - une demande en attente → écran « en attente » (jamais un 2e envoi), même si le profil
+    //   est resté « unverified » ;
+    // - « en attente » sans demande enregistrée (ancien envoi interrompu) → le vendeur peut renvoyer.
     const rawStatus = profile?.verification_status || 'unverified'
-    const status = rawStatus === 'pending' && existingVerification?.status !== 'pending' ? 'unverified' : rawStatus
+    const status = rawStatus === 'verified'
+        ? 'verified'
+        : existingVerification?.status === 'pending'
+            ? 'pending'
+            : rawStatus === 'pending' ? 'unverified' : rawStatus
+
+    // Relance de l'admin (une seule par demande, 24 h après l'envoi)
+    const [reminding, setReminding] = useState(false)
+    const [remindedAt, setRemindedAt] = useState<string | null>(reminderSentAt ?? null)
+    const sentAtIso: string | null = existingVerification?.created_at ?? null
+    const reminderAvailableAt = sentAtIso ? new Date(new Date(sentAtIso).getTime() + REMINDER_DELAY_MS) : null
+    const canRemindNow = !remindedAt && !!reminderAvailableAt && Date.now() >= reminderAvailableAt.getTime()
+
+    const handleRemind = async () => {
+        if (reminding || remindedAt) return
+        setReminding(true)
+        try {
+            const r = await remindVerificationAdmin()
+            if ('error' in r) toast.error(r.error)
+            else {
+                setRemindedAt(new Date().toISOString())
+                toast.success('Relance envoyée à l’administrateur')
+            }
+        } catch {
+            toast.error('Relance impossible. Vérifiez votre connexion et réessayez.')
+        } finally {
+            setReminding(false)
+        }
+    }
 
     // ── State ──────────────────────────────────────────────────────────────
     const [vendorProfileType, setVendorProfileType] = useState<'particulier' | 'entreprise'>('particulier')
@@ -237,6 +277,8 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
     const [gpsConfirmOpen, setGpsConfirmOpen] = useState(false)
     const [submitting, setSubmitting]       = useState(false)
     const [uploadProgress, setUploadProgress] = useState('')
+    /** Envoi réussi : on affiche l'écran « C'est envoyé » (sans attendre le rechargement). */
+    const [justSent, setJustSent]           = useState(false)
     /** Compression lancée dès le choix de la photo (prête au moment d'envoyer) */
     const prepRef = useRef<{ front?: Promise<File>; back?: Promise<File> }>({})
     const [prepInfo, setPrepInfo] = useState<{ front?: string; back?: string }>({})
@@ -404,7 +446,12 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
             })
 
             if (result.error) { toast.error(result.error) }
-            else { toast.success('Demande de vérification envoyée !'); router.refresh() }
+            else {
+                setJustSent(true)
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+                toast.success('Documents envoyés !')
+                router.refresh()
+            }
         } catch {
             toast.error('Une erreur est survenue. Vérifiez votre connexion et réessayez.')
         } finally {
@@ -421,6 +468,32 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
         !address.trim() ||
         (isEntreprise && !rccmNumber.trim()) ||
         (isEntreprise && !niuNumber.trim())
+
+    // ── Écran : envoi réussi (juste après « Envoyer ») ─────────────────────
+    if (justSent && status !== 'verified') {
+        return (
+            <div className="max-w-lg mx-auto px-4 py-16 text-center">
+                <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-green-100 dark:bg-green-900/20 flex items-center justify-center">
+                    <CheckCircle size={40} className="text-green-500" />
+                </div>
+                <h1 className="text-2xl font-black uppercase italic tracking-tighter dark:text-white mb-3">C&apos;est envoyé !</h1>
+                <p className="text-base text-slate-600 dark:text-slate-300 mb-2 leading-relaxed">
+                    Merci, nous avons bien reçu vos documents.
+                </p>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
+                    Un administrateur va les examiner et reviendra vers vous sous <b>24 à 48 heures</b>, par e-mail et par notification. Vous n&apos;avez rien d&apos;autre à faire.
+                </p>
+                <div className="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-4 text-left mb-8 text-sm text-slate-600 dark:text-slate-300 space-y-1.5">
+                    <p className="font-bold text-slate-700 dark:text-white mb-1">En attendant, vous pouvez :</p>
+                    <p>• configurer votre boutique (logo, description, téléphone) ;</p>
+                    <p>• préparer les photos de vos produits.</p>
+                </div>
+                <Link href="/vendor/dashboard" className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-green-500 text-white font-bold text-sm hover:bg-green-600 transition-colors no-underline">
+                    <ArrowLeft size={16} /> Retour à mon espace vendeur
+                </Link>
+            </div>
+        )
+    }
 
     // ── Écran : déjà vérifié ───────────────────────────────────────────────
     if (status === 'verified') {
@@ -445,9 +518,40 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
                 <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-blue-100 dark:bg-blue-900/20 flex items-center justify-center">
                     <Clock size={40} className="text-blue-500" />
                 </div>
-                <h1 className="text-2xl font-black uppercase italic tracking-tighter dark:text-white mb-2">Vérification en cours</h1>
-                <p className="text-sm text-slate-400 mb-2">Notre équipe examine votre dossier. Cela prend généralement 24 à 48 heures.</p>
-                <p className="text-xs text-slate-400 mb-6">Vous recevrez une notification dès que votre compte sera vérifié.</p>
+                <h1 className="text-2xl font-black uppercase italic tracking-tighter dark:text-white mb-2">Documents bien reçus</h1>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mb-2">Un administrateur examine votre dossier. Cela prend généralement 24 à 48 heures.</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">Il reviendra vers vous par e-mail et par notification. Vous n&apos;avez rien d&apos;autre à faire : inutile de renvoyer vos documents.</p>
+
+                {/* Relance de l'admin : une seule fois, 24 h après l'envoi */}
+                <div className="bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800/30 rounded-2xl p-4 text-left mb-6">
+                    {sentAtIso && (
+                        <p className="text-xs text-slate-600 dark:text-slate-300 mb-2">
+                            Documents envoyés le <b>{formatDayTime(sentAtIso)}</b>.
+                        </p>
+                    )}
+                    {remindedAt ? (
+                        <p className="text-xs font-bold text-green-700 dark:text-green-400 flex items-center gap-1.5">
+                            <CheckCircle size={14} /> Vous avez relancé l&apos;administrateur le {formatDayTime(remindedAt)}. Il va traiter votre demande.
+                        </p>
+                    ) : canRemindNow ? (
+                        <>
+                            <p className="text-xs text-slate-600 dark:text-slate-300 mb-3">Toujours pas de réponse ? Vous pouvez relancer l&apos;administrateur (une seule fois).</p>
+                            <button
+                                type="button"
+                                onClick={handleRemind}
+                                disabled={reminding}
+                                className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white font-bold text-sm transition-colors cursor-pointer"
+                            >
+                                {reminding ? <Loader2 size={16} className="animate-spin" /> : <Bell size={16} />}
+                                {reminding ? 'Envoi…' : 'Relancer l’administrateur'}
+                            </button>
+                        </>
+                    ) : reminderAvailableAt ? (
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                            Sans réponse, vous pourrez relancer l&apos;administrateur à partir du <b>{formatDayTime(reminderAvailableAt.toISOString())}</b> (une seule fois).
+                        </p>
+                    ) : null}
+                </div>
 
                 {existingVerification && (
                     <div className="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-5 text-left mb-6">
@@ -535,13 +639,16 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
             </div>
 
             {/* Message de rejet */}
-            {status === 'rejected' && existingVerification?.rejection_reason && (
+            {status === 'rejected' && (
                 <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-800/30 mb-6">
                     <div className="flex items-center gap-2 mb-1">
                         <XCircle size={16} className="text-red-500" />
                         <p className="text-xs font-bold text-red-600 dark:text-red-400">Demande précédente refusée</p>
                     </div>
-                    <p className="text-xs text-red-500">Motif : {existingVerification.rejection_reason}</p>
+                    {existingVerification?.rejection_reason && (
+                        <p className="text-xs text-red-500">Motif : {existingVerification.rejection_reason}</p>
+                    )}
+                    <p className="text-xs text-red-500 mt-1">Corrigez ce point puis renvoyez vos documents ci-dessous : un administrateur les examinera à nouveau.</p>
                 </div>
             )}
 

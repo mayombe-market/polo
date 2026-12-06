@@ -38,6 +38,22 @@ export default async function VendorDashboard() {
     const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single()
 
     if (profile?.role !== 'vendor' && profile?.role !== 'admin') redirect('/')
+
+    // La dernière demande de vérification fait foi : le statut du profil peut rester
+    // « unverified » alors qu'une demande est en attente, et le motif d'un refus
+    // est enregistré sur la demande (pas sur le profil).
+    if (profile && profile.verification_status !== 'verified') {
+        const { data: lastVerif } = await supabase
+            .from('vendor_verifications')
+            .select('status, rejection_reason')
+            .eq('vendor_id', user.id)
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle()
+        if (lastVerif?.status === 'pending') profile.verification_status = 'pending'
+        if (profile.verification_status === 'rejected') profile.rejection_reason = lastVerif?.rejection_reason ?? null
+    }
+
     const { data: products, count } = await supabase
         .from('products')
         .select('*', { count: 'exact' })

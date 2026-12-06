@@ -918,7 +918,7 @@ export default function DashboardClient({ products: initialProducts, profile, us
                 )}
 
                 {/* Bannière vérification */}
-                <VerificationBanner verificationStatus={profile?.verification_status} />
+                <VerificationBanner verificationStatus={profile?.verification_status} rejectionReason={profile?.rejection_reason} />
 
                 {/* Pubs offertes (FEATURES.freeAds) */}
                 {(activePage === 'dashboard' || activePage === 'products') && (
@@ -1054,9 +1054,14 @@ export default function DashboardClient({ products: initialProducts, profile, us
                                         Votre dossier est en cours d&apos;examen (24 à 48 h). Dès que votre compte sera approuvé, vous pourrez publier vos produits. En attendant, configurez votre boutique.
                                     </p>
                                 ) : profile?.verification_status === 'rejected' ? (
-                                    <p className="text-sm text-slate-500 mb-6 max-w-md mx-auto leading-relaxed">
-                                        Votre précédente demande a été refusée. Soumettez un nouveau dossier corrigé pour activer la publication.
-                                    </p>
+                                    <div className="mb-6 max-w-md mx-auto">
+                                        <p className="text-sm text-slate-500 leading-relaxed">
+                                            Votre précédente demande a été refusée. Soumettez un nouveau dossier corrigé pour activer la publication.
+                                        </p>
+                                        {profile?.rejection_reason && (
+                                            <p className="text-sm text-red-500 mt-2">Motif : {profile.rejection_reason}</p>
+                                        )}
+                                    </div>
                                 ) : (
                                     <p className="text-sm text-slate-500 mb-6 max-w-md mx-auto leading-relaxed">
                                         Pour publier des produits, vous devez d&apos;abord vérifier votre identité. C&apos;est gratuit et prend 24 à 48 h.
@@ -1067,7 +1072,7 @@ export default function DashboardClient({ products: initialProducts, profile, us
                                         href="/vendor/verification"
                                         className="inline-block bg-gradient-to-r from-amber-500 to-orange-500 text-white px-8 py-4 rounded-2xl font-black uppercase text-sm hover:shadow-xl transition-all shadow-lg shadow-amber-500/20 no-underline"
                                     >
-                                        Vérifier mon compte
+                                        {profile?.verification_status === 'rejected' ? 'Renvoyer mes documents' : 'Vérifier mon compte'}
                                     </a>
                                 )}
                             </div>

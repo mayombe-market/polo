@@ -17,7 +17,7 @@ export default function VerificationBanner({ verificationStatus, rejectionReason
                 <Clock size={18} className="text-blue-500 flex-shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">
                     <p className="text-xs font-bold text-blue-700 dark:text-blue-400">
-                        Vérification en cours — réponse sous 24 à 48 h
+                        Documents bien reçus — un administrateur vous répond sous 24 à 48 h
                     </p>
                     <p className="text-[10px] text-blue-500 dark:text-blue-500/70 mt-0.5 leading-relaxed">
                         Notre équipe examine votre dossier. En attendant, vous pouvez configurer votre boutique, préparer vos photos et rédiger vos fiches produits. Vos produits seront publiables dès validation.
@@ -46,7 +46,7 @@ export default function VerificationBanner({ verificationStatus, rejectionReason
                         </p>
                     )}
                     <p className="text-[10px] text-red-400 mt-1 leading-relaxed">
-                        Corrigez les points mentionnés ci-dessus et soumettez de nouveau vos documents.
+                        Corrigez ce point et renvoyez vos documents : un administrateur les examinera à nouveau.
                     </p>
                     <Link
                         href="/vendor/verification"

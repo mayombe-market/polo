@@ -16,6 +16,7 @@ import {
     vendorFooter,
     type VendorProfileLite,
 } from '@/lib/vendorLifecycleEmails'
+import { isFreeAd } from '@/lib/adCampaignPricing'
 
 /**
  * E-mails des publicités vendeurs (Brevo, journal vendor_email_log) :
@@ -55,6 +56,12 @@ export function placementLabel(p: string): string {
     return p === 'hero' ? 'Grande bannière (accueil)' : 'Tuile (grille produits)'
 }
 
+/** Montant affiché : « Offerte (valeur …) » pour une pub gratuite. */
+function amountLabel(c: AdCampaignLite): string {
+    const value = formatFcfa(Number(c.price_fcfa) || 0)
+    return isFreeAd(c) ? `Offerte (valeur ${value})` : value
+}
+
 function operatorLabel(m: string | null): string {
     return m === 'airtel_money' ? 'Airtel Money' : m === 'mobile_money' ? 'MTN Mobile Money' : '—'
 }
@@ -75,24 +82,30 @@ function adImage(url: string | null): string {
 
 export function adPaidAdminEmail(c: AdCampaignLite, v: VendorProfileLite | null): { subject: string; html: string } {
     const shop = v ? shopOf(v) || firstNameOf(v) : 'Vendeur'
+    const free = isFreeAd(c)
+    const intro = free
+        ? 'Un vendeur demande une publicité <b>offerte</b> (aucun paiement à vérifier). Regardez l’image puis validez-la pour la mettre en ligne.'
+        : 'Un vendeur a payé une publicité. Vérifiez le paiement sur votre téléphone puis validez-la pour la mettre en ligne.'
     const body = `
-      <p style="margin:0 0 16px;font-size:15px;line-height:1.6">Un vendeur a payé une publicité. Vérifiez le paiement sur votre téléphone puis validez-la pour la mettre en ligne.</p>
+      <p style="margin:0 0 16px;font-size:15px;line-height:1.6">${intro}</p>
       ${adImage(c.image_url)}
       <table style="width:100%;border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;margin-bottom:18px">
         ${infoRow('Boutique', escapeHtml(shop))}
         ${c.title ? infoRow('Titre', escapeHtml(c.title)) : ''}
         ${infoRow('Emplacement', escapeHtml(placementLabel(c.placement)))}
         ${infoRow('Durée', `${Number(c.duration_days)} jours`)}
-        ${infoRow('Montant', escapeHtml(formatFcfa(Number(c.price_fcfa) || 0)))}
-        ${infoRow('Opérateur', escapeHtml(operatorLabel(c.payment_method)))}
-        ${infoRow('Code transaction', escapeHtml(c.transaction_id || '—'))}
-        ${infoRow('Payé le', escapeHtml(dateFr(c.paid_at || c.created_at, true)))}
+        ${infoRow('Montant', escapeHtml(amountLabel(c)))}
+        ${free ? '' : infoRow('Opérateur', escapeHtml(operatorLabel(c.payment_method)))}
+        ${free ? '' : infoRow('Code transaction', escapeHtml(c.transaction_id || '—'))}
+        ${infoRow(free ? 'Demandée le' : 'Payé le', escapeHtml(dateFr(c.paid_at || c.created_at, true)))}
         ${c.start_date ? infoRow('Début souhaité', escapeHtml(dateFr(c.start_date))) : ''}
       </table>
       <div style="text-align:center">${button(`${SITE}/admin/ads`, 'Valider la pub')}</div>
-      <p style="margin:18px 0 0;font-size:13px;color:#475569;line-height:1.6">Si le paiement n'est pas arrivé, refusez la pub en indiquant le motif : le vendeur sera prévenu par e-mail.</p>`
+      <p style="margin:18px 0 0;font-size:13px;color:#475569;line-height:1.6">${free ? 'Si l’image ne convient pas, refusez la pub en indiquant le motif' : 'Si le paiement n\'est pas arrivé, refusez la pub en indiquant le motif'} : le vendeur sera prévenu par e-mail.</p>`
     return {
-        subject: `Pub payée à valider : ${shop} — ${formatFcfa(Number(c.price_fcfa) || 0)}`,
+        subject: free
+            ? `Pub offerte à valider : ${shop}`
+            : `Pub payée à valider : ${shop} — ${formatFcfa(Number(c.price_fcfa) || 0)}`,
         html: layout({ badge: 'Mayombe Market · Admin', title: 'Une publicité attend votre validation', body, footer: adminFooter }),
     }
 }
@@ -103,17 +116,17 @@ export function adPendingReminderEmail(items: { campaign: AdCampaignLite; vendor
         const hours = Math.floor((now - new Date(c.paid_at || c.created_at).getTime()) / 3_600_000)
         const wait = hours >= 48 ? `${Math.floor(hours / 24)} jours` : `${hours} h`
         return `<tr>
-          <td style="padding:10px 0;border-bottom:1px solid #f1f5f9;font-size:14px"><b>${escapeHtml(shop)}</b><br><span style="font-size:12px;color:#64748b">${escapeHtml(placementLabel(c.placement))} · ${Number(c.duration_days)} j · ${escapeHtml(formatFcfa(Number(c.price_fcfa) || 0))} · ${escapeHtml(operatorLabel(c.payment_method))} ${escapeHtml(c.transaction_id || '')}</span></td>
+          <td style="padding:10px 0;border-bottom:1px solid #f1f5f9;font-size:14px"><b>${escapeHtml(shop)}</b><br><span style="font-size:12px;color:#64748b">${escapeHtml(placementLabel(c.placement))} · ${Number(c.duration_days)} j · ${escapeHtml(amountLabel(c))}${isFreeAd(c) ? '' : ` · ${escapeHtml(operatorLabel(c.payment_method))} ${escapeHtml(c.transaction_id || '')}`}</span></td>
           <td style="padding:10px 0;border-bottom:1px solid #f1f5f9;font-size:13px;color:#b45309;font-weight:700;text-align:right;white-space:nowrap">attend depuis ${wait}</td>
         </tr>`
     }).join('')
     const n = items.length
     const body = `
-      <p style="margin:0 0 16px;font-size:15px;line-height:1.6">${n > 1 ? `${n} publicités payées attendent` : 'Une publicité payée attend'} encore votre validation. Le vendeur a déjà payé : ne le faites pas attendre.</p>
+      <p style="margin:0 0 16px;font-size:15px;line-height:1.6">${n > 1 ? `${n} publicités attendent` : 'Une publicité attend'} encore votre validation. Le vendeur attend sa mise en ligne : ne le faites pas trop attendre.</p>
       <table style="width:100%;border-collapse:collapse;margin-bottom:18px">${rows}</table>
       <div style="text-align:center">${button(`${SITE}/admin/ads`, 'Ouvrir les pubs')}</div>`
     return {
-        subject: n > 1 ? `Rappel : ${n} pubs payées attendent votre validation` : 'Rappel : une pub payée attend votre validation',
+        subject: n > 1 ? `Rappel : ${n} pubs attendent votre validation` : 'Rappel : une pub attend votre validation',
         html: layout({ badge: 'Mayombe Market · Admin', title: 'Pubs en attente', body, footer: adminFooter }),
     }
 }
@@ -121,12 +134,12 @@ export function adPendingReminderEmail(items: { campaign: AdCampaignLite; vendor
 export function adApprovedVendorEmail(c: AdCampaignLite, v: VendorProfileLite): { subject: string; html: string } {
     const body = `
       <p style="margin:0 0 14px;font-size:15px">Bonjour ${escapeHtml(firstNameOf(v))},</p>
-      <p style="margin:0 0 16px;font-size:15px;line-height:1.6">Bonne nouvelle : votre paiement est confirmé et votre publicité est validée.</p>
+      <p style="margin:0 0 16px;font-size:15px;line-height:1.6">Bonne nouvelle : ${isFreeAd(c) ? 'votre publicité offerte' : 'votre paiement est confirmé et votre publicité'} est validée.</p>
       ${adImage(c.image_url)}
       <table style="width:100%;border-collapse:collapse;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;overflow:hidden;margin-bottom:18px">
         ${infoRow('Emplacement', escapeHtml(placementLabel(c.placement)))}
         ${infoRow('Diffusion', `du ${escapeHtml(dateFr(c.start_date))} au ${escapeHtml(dateFr(c.end_date))}`)}
-        ${infoRow('Montant', escapeHtml(formatFcfa(Number(c.price_fcfa) || 0)))}
+        ${infoRow('Montant', escapeHtml(amountLabel(c)))}
       </table>
       <p style="margin:0 0 6px;font-size:13px;color:#475569;line-height:1.6"><b>Astuce :</b> pendant la diffusion, gardez votre téléphone à portée de main et répondez vite aux clients : c'est là que les ventes se font.</p>
       <div style="text-align:center;margin:20px 0 4px">${button(`${SITE}/vendor/ad-campaigns`, 'Voir ma publicité')}</div>
@@ -142,7 +155,7 @@ export function adRejectedVendorEmail(c: AdCampaignLite, v: VendorProfileLite): 
       <p style="margin:0 0 14px;font-size:15px">Bonjour ${escapeHtml(firstNameOf(v))},</p>
       <p style="margin:0 0 16px;font-size:15px;line-height:1.6">Votre publicité (${escapeHtml(placementLabel(c.placement))}, ${Number(c.duration_days)} jours) n'a pas pu être validée.</p>
       <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.6;margin-bottom:16px"><b>Motif :</b> ${escapeHtml(c.reject_reason || 'non précisé')}</div>
-      <p style="margin:0 0 6px;font-size:13px;color:#475569;line-height:1.6">Si vous pensez qu'il s'agit d'une erreur, ou si votre paiement a bien été débité, contactez-nous avec votre code de transaction${c.transaction_id ? ` (<b>${escapeHtml(c.transaction_id)}</b>)` : ''} : nous vérifierons ensemble.</p>
+      <p style="margin:0 0 6px;font-size:13px;color:#475569;line-height:1.6">${isFreeAd(c) ? 'Vous pouvez proposer une nouvelle publicité offerte en tenant compte du motif. En cas de question, contactez-nous.' : `Si vous pensez qu'il s'agit d'une erreur, ou si votre paiement a bien été débité, contactez-nous avec votre code de transaction${c.transaction_id ? ` (<b>${escapeHtml(c.transaction_id)}</b>)` : ''} : nous vérifierons ensemble.`}</p>
       <div style="text-align:center;margin:20px 0 4px">${button(`${SITE}/vendor/ad-campaigns`, 'Voir mes publicités')}</div>
       ${helpLine}`
     return {

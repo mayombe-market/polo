@@ -9,7 +9,11 @@ import {
     isDurationDays,
     type AdPlacement,
     type AdDurationDays,
+    FREE_AD_METHOD,
+    FREE_AD_DURATIONS,
+    placementName,
 } from '@/lib/adCampaignPricing'
+import { FEATURES } from '@/lib/featureFlags'
 import { createNotification } from '@/app/actions/notifications'
 import { after } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
@@ -278,7 +282,7 @@ export async function adminApproveVendorAdCampaign(
             row.seller_id as string,
             'ad_approved',
             'Publicité activée ✓',
-            `Votre campagne ${row.placement === 'hero' ? 'Hero' : 'Tile'} est en ligne du ${startFmt} au ${endFmt}.`,
+            `Votre publicité (${placementName(String(row.placement))}) est en ligne du ${startFmt} au ${endFmt}.`,
             '/vendor/ad-campaigns',
         ).catch(() => {})
     }
@@ -478,6 +482,91 @@ export async function submitVendorAdCampaignWithPayment(input: SubmitVendorAdCam
         .single()
 
     if (insertError) return { error: insertError.message }
+    if (!campaign) return { error: 'Campagne non créée' }
+    emailAfter(svc => notifyAdPaid(svc, campaign.id as string))
+
+    revalidatePath('/vendor/ad-campaigns')
+    revalidatePath('/admin/ads')
+    return { success: true, campaignId: campaign.id }
+}
+
+/* ───────────────────── Publicités OFFERTES (FEATURES.freeAds) ───────────────────── */
+
+/** Le vendeur a-t-il déjà une pub offerte en attente ou en cours ? (limite : une à la fois) */
+export async function getMyFreeAdStatus(): Promise<{ enabled: boolean; hasOngoing: boolean }> {
+    if (!FEATURES.freeAds) return { enabled: false, hasOngoing: false }
+    try {
+        const { supabase, user } = await requireVendor()
+        const { count } = await supabase
+            .from('vendor_ad_campaigns')
+            .select('id', { count: 'exact', head: true })
+            .eq('seller_id', user.id)
+            .eq('payment_method', FREE_AD_METHOD)
+            .in('status', ['pending_review', 'active'])
+        return { enabled: true, hasOngoing: (count ?? 0) > 0 }
+    } catch {
+        return { enabled: true, hasOngoing: false }
+    }
+}
+
+/**
+ * Pub offerte : pas de paiement, passe directement « en attente de validation ».
+ * L'admin valide ou refuse comme d'habitude. Une seule pub offerte en cours par vendeur, 7 jours max.
+ */
+export async function submitFreeVendorAdCampaign(input: {
+    productId: string
+    imageUrl: string
+    title?: string
+    description?: string
+    placement: AdPlacement
+    durationDays: AdDurationDays
+    preferred_start_date?: string | null
+}) {
+    if (!FEATURES.freeAds) return { error: 'Les publicités offertes sont terminées.' }
+    const { supabase, user } = await requireVendor()
+
+    const img = input.imageUrl?.trim()
+    if (!img) return { error: 'Image obligatoire' }
+    if (input.placement !== 'hero' && input.placement !== 'tile') return { error: 'Emplacement invalide' }
+    if (!FREE_AD_DURATIONS.includes(input.durationDays)) return { error: 'Une publicité offerte dure 7 jours maximum.' }
+
+    const { data: p } = await supabase.from('products').select('seller_id').eq('id', input.productId).single()
+    if (!p || p.seller_id !== user.id) return { error: 'Ce produit ne vous appartient pas' }
+
+    const { count } = await supabase
+        .from('vendor_ad_campaigns')
+        .select('id', { count: 'exact', head: true })
+        .eq('seller_id', user.id)
+        .eq('payment_method', FREE_AD_METHOD)
+        .in('status', ['pending_review', 'active'])
+    if ((count ?? 0) > 0) {
+        return { error: 'Vous avez déjà une publicité offerte en cours. Vous pourrez en demander une autre quand elle sera terminée.' }
+    }
+
+    const { data: campaign, error } = await supabase
+        .from('vendor_ad_campaigns')
+        .insert({
+            seller_id: user.id,
+            link_url: `/product/${input.productId}`,
+            link_type: 'product',
+            image_url: img,
+            title: input.title?.trim() || null,
+            description: input.description?.trim() || null,
+            placement: input.placement,
+            duration_days: input.durationDays,
+            // valeur normale conservée (affichée « offerte, valeur … »)
+            price_fcfa: priceForCampaign(input.placement, input.durationDays),
+            status: 'pending_review',
+            payment_method: FREE_AD_METHOD,
+            transaction_id: null,
+            payment_note: 'Publicité offerte (lancement)',
+            paid_at: new Date().toISOString(),
+            start_date: input.preferred_start_date ? new Date(input.preferred_start_date).toISOString() : null,
+        })
+        .select('id')
+        .single()
+
+    if (error) return { error: error.message }
     if (!campaign) return { error: 'Campagne non créée' }
     emailAfter(svc => notifyAdPaid(svc, campaign.id as string))
 

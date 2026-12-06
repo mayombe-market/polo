@@ -43,11 +43,24 @@ export default async function VendorAdCampaignsPage() {
 
     const { campaigns } = await listMyVendorAdCampaigns()
 
+    // Produits du vendeur : pour lancer une pub sur un produit déjà en ligne
+    const { data: myProducts } = await supabase
+        .from('products')
+        .select('id, name, img, images_gallery')
+        .eq('seller_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(60)
+
     return (
         <VendorAdCampaignsClient
             initialCampaigns={campaigns}
             vendorType={profile?.vendor_type ?? null}
             vendorId={user.id}
+            products={(myProducts || []).map(p => ({
+                id: p.id as string,
+                name: (p.name as string) || 'Produit',
+                images: [p.img, ...((p.images_gallery as string[] | null) || [])].filter(Boolean) as string[],
+            }))}
         />
     )
 }

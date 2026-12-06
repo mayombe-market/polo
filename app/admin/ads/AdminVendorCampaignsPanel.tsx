@@ -18,6 +18,7 @@ import {
     type AdminZoneScope,
 } from '@/lib/adminZone'
 import { formatNumber } from '@/lib/formatNumber'
+import { isFreeAd, placementName } from '@/lib/adCampaignPricing'
 
 export default function AdminVendorCampaignsPanel() {
     const [rows, setRows] = useState<any[]>([])
@@ -240,9 +241,16 @@ export default function AdminVendorCampaignsPanel() {
                                         </span>
                                     )}
                                     {statusBadge(c.status)}
+                                    {isFreeAd(c) && (
+                                        <span className="px-2 py-0.5 text-[9px] font-black uppercase rounded-full bg-green-600 text-white" title="Publicité offerte : aucun paiement à vérifier">
+                                            Offerte
+                                        </span>
+                                    )}
                                     <span className="text-[10px] font-bold uppercase text-slate-400">
-                                        {c.placement === 'hero' ? 'Hero' : 'Tuile'} · {c.duration_days} j ·{' '}
-                                        {c.price_fcfa != null ? `${formatNumber(Number(c.price_fcfa))} FCFA` : '—'}
+                                        {placementName(c.placement)} · {c.duration_days} j ·{' '}
+                                        {isFreeAd(c)
+                                            ? `valeur ${formatNumber(Number(c.price_fcfa) || 0)} FCFA`
+                                            : c.price_fcfa != null ? `${formatNumber(Number(c.price_fcfa))} FCFA` : '—'}
                                     </span>
                                 </div>
                                 <p className="font-black text-slate-900 dark:text-white">{c.title || 'Sans titre'}</p>
@@ -265,6 +273,10 @@ export default function AdminVendorCampaignsPanel() {
                                             {c.payment_method === 'mobile_money' ? 'MTN Mobile Money' : 'Airtel Money'} · ID:{' '}
                                             {String(c.transaction_id)}
                                         </span>
+                                    </p>
+                                ) : isFreeAd(c) ? (
+                                    <p className="text-xs bg-green-50 dark:bg-green-500/10 text-green-800 dark:text-green-300 rounded-lg p-2 font-bold">
+                                        Publicité offerte : aucun paiement à vérifier, regardez juste l&apos;image.
                                     </p>
                                 ) : c.payment_note ? (
                                     <p className="text-xs bg-slate-50 dark:bg-slate-800 rounded-lg p-2">

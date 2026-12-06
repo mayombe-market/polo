@@ -18,6 +18,11 @@ export const FEATURES = {
     subscriptions: false,
     /** Campagnes publicitaires payantes vendeurs */
     adCampaigns: true,   // conservées — paiement MTN auto déjà opérationnel
+    /**
+     * Publicités OFFERTES (lancement) : pas de paiement, l'admin valide toujours.
+     * Limite : 1 pub offerte en cours par vendeur, 7 jours max. Mettre false pour revenir au payant.
+     */
+    freeAds: true,
 
     // ── Paiement (Mission 3) ──────────────────────────────────────────────────
     /** Paiement direct au vendeur (sinon : paiement à Mayombe Market) */

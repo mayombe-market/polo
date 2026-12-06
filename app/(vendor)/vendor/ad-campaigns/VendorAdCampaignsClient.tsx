@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, lazy, Suspense } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -8,10 +8,15 @@ import {
     TILE_PRICES_FCFA,
 } from '@/lib/adCampaignPricing'
 import { cancelVendorAdCampaign, submitVendorAdCampaign } from '@/app/actions/vendorAdCampaigns'
-import { priceForCampaign, type AdPlacement, type AdDurationDays, isDurationDays } from '@/lib/adCampaignPricing'
+import { priceForCampaign, type AdPlacement, type AdDurationDays, isFreeAd, placementName } from '@/lib/adCampaignPricing'
+import { FEATURES } from '@/lib/featureFlags'
 import VendorAdPaymentModal from './VendorAdPaymentModal'
 import { toast } from 'sonner'
-import { Loader2, Megaphone, ArrowLeft, Info } from 'lucide-react'
+import { Loader2, Megaphone, ArrowLeft, Gift } from 'lucide-react'
+
+const AdCampaignModal = lazy(() => import('@/app/components/AdCampaignModal'))
+
+type VendorProductLite = { id: string; name: string; images: string[] }
 import { formatNumber } from '@/lib/formatNumber'
 
 type CampaignRow = {
@@ -46,12 +51,16 @@ const DURATIONS: AdDurationDays[] = [3, 7, 14, 30]
 export default function VendorAdCampaignsClient({
     initialCampaigns,
     vendorType,
-    vendorId,
+    products = [],
 }: {
     initialCampaigns: CampaignRow[]
     vendorType: string | null
     vendorId: string
+    products?: VendorProductLite[]
 }) {
+    const [adProduct, setAdProduct] = useState<VendorProductLite | null>(null)
+    const freeOngoing = initialCampaigns.some(c => isFreeAd(c) && (c.status === 'pending_review' || c.status === 'active'))
+    const freeAvailable = FEATURES.freeAds && !freeOngoing
     const router = useRouter()
     const [campaigns, setCampaigns] = useState<CampaignRow[]>(initialCampaigns)
     const [loading, setLoading] = useState(false)
@@ -141,11 +150,25 @@ export default function VendorAdCampaignsClient({
                     Campagnes publicitaires
                 </h1>
             </div>
+            {FEATURES.freeAds ? (
+                <div className="flex items-start gap-3 rounded-2xl border-2 border-green-300 bg-green-50 dark:bg-green-500/10 dark:border-green-500/30 p-4 mb-8">
+                    <Gift size={22} className="text-green-600 shrink-0 mt-0.5" aria-hidden="true" />
+                    <div>
+                        <p className="font-black text-green-800 dark:text-green-300">Publicités OFFERTES pendant le lancement</p>
+                        <p className="text-sm text-green-800/80 dark:text-green-200/80 mt-0.5 leading-relaxed">
+                            {freeAvailable
+                                ? 'Choisissez un produit ci-dessous : il sera mis en vitrine sur la page d’accueil jusqu’à 7 jours, gratuitement. L’équipe valide chaque pub avant sa mise en ligne.'
+                                : 'Votre publicité offerte est en cours. Vous pourrez en demander une autre quand elle sera terminée.'}
+                        </p>
+                    </div>
+                </div>
+            ) : (
             <p className="text-sm text-slate-500 mb-10">
                 Tarifs indicatifs : hero {Object.entries(HERO_PRICES_FCFA).map(([d, p]) => `${d}j ${formatNumber(p)} F`).join(' · ')} — tuile{' '}
                 {Object.entries(TILE_PRICES_FCFA).map(([d, p]) => `${d}j ${formatNumber(p)} F`).join(' · ')}. Vous payez d&apos;abord, puis l&apos;équipe valide
                 et fixe les dates de diffusion.
             </p>
+            )}
 
             {/* Bannière info — selon le type de vendeur */}
             {isShopVendor ? (
@@ -262,22 +285,35 @@ export default function VendorAdCampaignsClient({
                     )}
                 </div>
             ) : (
-                <div className="flex items-start gap-3 bg-orange-50 dark:bg-orange-500/5 border border-orange-200 dark:border-orange-500/20 rounded-2xl p-4 mb-10">
-                    <Info size={16} className="text-orange-500 shrink-0 mt-0.5" />
-                    <div>
-                        <p className="text-sm font-black text-orange-700 dark:text-orange-400 mb-1">
-                            Comment créer une publicité ?
+                <div className="mb-10">
+                    <h2 className="text-sm font-black uppercase italic text-slate-800 dark:text-white mb-1">Mettre un produit en vitrine</h2>
+                    <p className="text-xs text-slate-500 mb-4">Touchez un produit pour créer sa publicité.</p>
+                    {products.length === 0 ? (
+                        <p className="text-sm text-slate-500">
+                            Vous n&apos;avez pas encore de produit en ligne.{' '}
+                            <Link href="/vendor/dashboard?tab=products" className="font-bold text-orange-500 hover:underline">Ajouter un produit</Link>
                         </p>
-                        <p className="text-xs text-orange-600/80 dark:text-orange-400/70 leading-relaxed">
-                            Publiez un produit depuis votre dashboard — à la fin de la publication, un assistant vous proposera automatiquement de créer une pub avec le choix de l&apos;emplacement, des dates et du paiement.
-                        </p>
-                        <Link
-                            href="/vendor/dashboard?tab=products"
-                            className="inline-block mt-2 text-xs font-black uppercase text-orange-500 hover:underline"
-                        >
-                            → Aller à mes produits
-                        </Link>
-                    </div>
+                    ) : (
+                        <ul className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                            {products.map(p => (
+                                <li key={p.id}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setAdProduct(p)}
+                                        className="w-full text-left rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden hover:border-orange-400 transition-colors cursor-pointer"
+                                    >
+                                        <img src={p.images[0] || '/placeholder-image.svg'} alt="" className="w-full aspect-square object-cover" />
+                                        <div className="p-2.5">
+                                            <p className="text-xs font-bold text-slate-900 dark:text-white line-clamp-2 min-h-[2lh]">{p.name}</p>
+                                            <span className={`mt-1.5 inline-flex items-center gap-1 text-[10px] font-black uppercase ${freeAvailable ? 'text-green-600' : 'text-orange-500'}`}>
+                                                {freeAvailable ? <><Gift size={12} aria-hidden="true" /> Pub offerte</> : <><Megaphone size={12} aria-hidden="true" /> Créer une pub</>}
+                                            </span>
+                                        </div>
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
                 </div>
             )}
 
@@ -302,8 +338,8 @@ export default function VendorAdCampaignsClient({
                                         {statusLabel(c.status)}
                                     </span>
                                     <span className="text-[10px] text-slate-400">
-                                        {c.placement === 'hero' ? 'Hero' : 'Tuile'} · {c.duration_days} j ·{' '}
-                                        {formatNumber(c.price_fcfa)} F
+                                        {placementName(c.placement)} · {c.duration_days} j ·{' '}
+                                        {isFreeAd(c) ? 'Offerte' : `${formatNumber(c.price_fcfa)} F`}
                                     </span>
                                 </div>
                                 <p className="text-sm font-bold truncate text-slate-900 dark:text-white">{c.title || 'Sans titre'}</p>
@@ -343,6 +379,19 @@ export default function VendorAdCampaignsClient({
                         </li>
                     ))}
                 </ul>
+            )}
+
+            {adProduct && (
+                <Suspense fallback={null}>
+                    <AdCampaignModal
+                        productId={adProduct.id}
+                        productName={adProduct.name}
+                        productImages={adProduct.images}
+                        startAtStep={1}
+                        onClose={() => setAdProduct(null)}
+                        onSuccess={() => { setAdProduct(null); router.refresh() }}
+                    />
+                </Suspense>
             )}
 
             {paymentModalCampaign ? (

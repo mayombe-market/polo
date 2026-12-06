@@ -5,18 +5,25 @@ import { useState, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import {
     X, Megaphone, Zap, LayoutGrid, ChevronRight,
-    ChevronLeft, Check, Loader2, Calendar, ImageIcon, Upload, PartyPopper
+    ChevronLeft, Check, Loader2, Calendar, Upload, PartyPopper, Gift, Tag
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
     HERO_PRICES_FCFA, TILE_PRICES_FCFA,
     type AdPlacement, type AdDurationDays, MAX_HERO_SLIDES,
+    FREE_AD_DURATIONS, placementName,
 } from '@/lib/adCampaignPricing'
 import { getAdminPaymentNumber } from '@/lib/adminPaymentConfig'
-import { getHeroSlotsByDay, submitVendorAdCampaignWithPayment } from '@/app/actions/vendorAdCampaigns'
+import {
+    getHeroSlotsByDay, submitVendorAdCampaignWithPayment, submitFreeVendorAdCampaign, getMyFreeAdStatus,
+} from '@/app/actions/vendorAdCampaigns'
+import { activatePromo } from '@/app/actions/orders'
+import { FEATURES } from '@/lib/featureFlags'
 import { formatNumber } from '@/lib/formatNumber'
 
 const DURATIONS: AdDurationDays[] = [3, 7, 14, 30]
+const PROMO_PERCENTS = [10, 20, 30] as const
+const PROMO_DAYS = [3, 7] as const
 
 type Props = {
     productId: string
@@ -24,10 +31,42 @@ type Props = {
     productImages: string[]   // mainUrl + galleryUrls déjà uploadés
     onClose: () => void
     onSuccess: () => void     // redirige vers dashboard
+    /** 0 = panneau « produit en ligne » (après publication) ; 1 = directement le choix de l'emplacement */
+    startAtStep?: 0 | 1
 }
 
-export default function AdCampaignModal({ productId, productName, productImages, onClose, onSuccess }: Props) {
-    const [step, setStep] = useState<0 | 1 | 2 | 3 | 4 | 5>(0)
+export default function AdCampaignModal({ productId, productName, productImages, onClose, onSuccess, startAtStep = 0 }: Props) {
+    const [step, setStep] = useState<0 | 1 | 2 | 3 | 4 | 5>(startAtStep)
+
+    // Pub offerte (FEATURES.freeAds) : une seule en cours par vendeur
+    const [freeStatus, setFreeStatus] = useState<{ enabled: boolean; hasOngoing: boolean }>({ enabled: FEATURES.freeAds, hasOngoing: false })
+    useEffect(() => {
+        if (!FEATURES.freeAds) return
+        getMyFreeAdStatus().then(setFreeStatus).catch(() => {})
+    }, [])
+    const isFree = freeStatus.enabled && !freeStatus.hasOngoing
+    const durations = isFree ? FREE_AD_DURATIONS : DURATIONS
+
+    // Panneau « produit en ligne » : promotion en un clic
+    const [showPromo, setShowPromo] = useState(false)
+    const [promoPct, setPromoPct] = useState<number>(20)
+    const [promoDays, setPromoDays] = useState<number>(7)
+    const [promoSaving, setPromoSaving] = useState(false)
+    const [promoDone, setPromoDone] = useState(false)
+    const handlePromo = async () => {
+        setPromoSaving(true)
+        try {
+            const res = await activatePromo(productId, promoPct, promoDays)
+            if (res.error) { toast.error(res.error); return }
+            setPromoDone(true)
+            setShowPromo(false)
+            toast.success(`Promotion −${promoPct} % activée pour ${promoDays} jours`)
+        } catch {
+            toast.error('Impossible d’activer la promotion. Réessayez.')
+        } finally {
+            setPromoSaving(false)
+        }
+    }
 
     // Step 1 — placement
     const [placement, setPlacement] = useState<AdPlacement | null>(null)
@@ -59,6 +98,10 @@ export default function AdCampaignModal({ productId, productName, productImages,
     today.setHours(0, 0, 0, 0)
     const [calMonth, setCalMonth] = useState(today.getMonth())
     const [calYear, setCalYear] = useState(today.getFullYear())
+
+    useEffect(() => {
+        if (duration && !durations.includes(duration)) setDuration(null)
+    }, [durations, duration])
 
     const fmt = (n: number) => formatNumber(n)
     const price = placement && duration ? (placement === 'hero' ? HERO_PRICES_FCFA[duration] : TILE_PRICES_FCFA[duration]) : 0
@@ -153,6 +196,29 @@ export default function AdCampaignModal({ productId, productName, productImages,
         setTimeout(() => onSuccess(), 2500)
     }
 
+    const handleFreeSubmit = async () => {
+        if (!placement || !duration || !finalImgUrl || submitting) return
+        setSubmitting(true)
+        try {
+            const res = await submitFreeVendorAdCampaign({
+                productId,
+                imageUrl: finalImgUrl,
+                title: productName,
+                description: comment.trim() || undefined,
+                placement,
+                durationDays: duration,
+                preferred_start_date: startDate || null,
+            })
+            if ('error' in res && res.error) { toast.error(res.error); return }
+            setSubmitted(true)
+            setTimeout(() => onSuccess(), 2500)
+        } catch {
+            toast.error('Envoi impossible. Vérifiez votre connexion et réessayez.')
+        } finally {
+            setSubmitting(false)
+        }
+    }
+
     const canGoNext = () => {
         if (step === 1) return !!placement
         if (step === 2) return !!finalImgUrl && !uploadingCustom
@@ -184,7 +250,7 @@ export default function AdCampaignModal({ productId, productName, productImages,
                     {/* Steps dots */}
                     {step > 0 && (
                         <div className="flex items-center gap-1.5">
-                            {([1, 2, 3, 4, 5] as const).map(s => (
+                            {(isFree ? [1, 2, 3, 4] as const : [1, 2, 3, 4, 5] as const).map(s => (
                                 <div key={s} className={`w-1.5 h-1.5 rounded-full transition-all ${s === step ? 'bg-orange-500 w-4' : s < step ? 'bg-orange-300' : 'bg-slate-200 dark:bg-slate-700'}`} />
                             ))}
                         </div>
@@ -196,37 +262,103 @@ export default function AdCampaignModal({ productId, productName, productImages,
 
                 <div className="px-6 py-6">
 
-                    {/* ── ÉTAPE 0 : Pub ou pas ? ── */}
+                    {/* ── ÉTAPE 0 : produit en ligne → pub offerte / promotion / plus tard ── */}
                     {step === 0 && (
-                        <div className="text-center">
-                            <div className="w-16 h-16 rounded-2xl bg-orange-50 dark:bg-orange-500/10 border-2 border-orange-200 dark:border-orange-500/20 flex items-center justify-center mx-auto mb-5">
-                                <Megaphone size={28} className="text-orange-500" />
+                        <div>
+                            <div className="text-center mb-5">
+                                <div className="w-14 h-14 rounded-full bg-green-50 dark:bg-green-500/10 border-2 border-green-200 dark:border-green-500/30 flex items-center justify-center mx-auto mb-3">
+                                    <Check size={26} className="text-green-600" />
+                                </div>
+                                <h2 className="text-xl font-black text-slate-900 dark:text-white mb-1">Votre produit est en ligne !</h2>
+                                <p className="text-sm text-slate-500 dark:text-slate-400">
+                                    <span className="font-bold text-slate-700 dark:text-slate-200">{productName}</span> est visible par les clients.
+                                    Faites-le voir à encore plus de monde :
+                                </p>
                             </div>
-                            <h2 className="text-xl font-black uppercase italic tracking-tighter mb-2">
-                                Produit publié ! 🎉
-                            </h2>
-                            <p className="text-sm text-slate-500 dark:text-slate-400 mb-1 font-medium">
-                                <span className="font-black text-slate-700 dark:text-slate-200">{productName}</span> est maintenant en ligne.
-                            </p>
-                            <p className="text-sm text-slate-500 dark:text-slate-400 mb-8">
-                                Voulez-vous le mettre en publicité pour augmenter sa visibilité ?
-                            </p>
-                            <div className="grid grid-cols-2 gap-3">
+
+                            <div className="space-y-3">
+                                {/* Pub */}
                                 <button
-                                    onClick={onSuccess}
-                                    className="flex flex-col items-center gap-2 px-4 py-5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-slate-300 transition-all text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                                >
-                                    <Check size={22} className="text-slate-400" />
-                                    <span className="text-xs font-black uppercase">Non merci</span>
-                                    <span className="text-[10px] text-slate-400">Publier simplement</span>
-                                </button>
-                                <button
+                                    type="button"
                                     onClick={() => setStep(1)}
-                                    className="flex flex-col items-center gap-2 px-4 py-5 rounded-2xl bg-orange-500 hover:bg-orange-600 transition-all text-white shadow-lg shadow-orange-500/25"
+                                    className="w-full flex items-start gap-3 p-4 rounded-2xl border-2 border-orange-400 bg-orange-50 dark:bg-orange-500/10 text-left hover:bg-orange-100 dark:hover:bg-orange-500/15 transition-colors cursor-pointer"
                                 >
-                                    <Megaphone size={22} />
-                                    <span className="text-xs font-black uppercase">Oui, créer une pub</span>
-                                    <span className="text-[10px] text-orange-200">Plus de visibilité</span>
+                                    <div className="w-11 h-11 rounded-xl bg-orange-500 text-white flex items-center justify-center shrink-0">
+                                        {isFree ? <Gift size={20} /> : <Megaphone size={20} />}
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                        <div className="flex flex-wrap items-center gap-2 mb-0.5">
+                                            <span className="font-black text-slate-900 dark:text-white">{isFree ? 'Publicité OFFERTE' : 'Mettre en publicité'}</span>
+                                            {isFree && <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-green-600 text-white">Gratuit</span>}
+                                        </div>
+                                        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                                            {isFree
+                                                ? 'Votre produit en vitrine sur la page d’accueil, jusqu’à 7 jours. Offre de lancement : 0 FCFA.'
+                                                : 'Votre produit en vitrine sur la page d’accueil.'}
+                                        </p>
+                                    </div>
+                                    <ChevronRight size={18} className="text-orange-500 shrink-0 mt-3" />
+                                </button>
+
+                                {/* Promotion */}
+                                <div className={`rounded-2xl border-2 ${promoDone ? 'border-green-300 bg-green-50 dark:bg-green-500/10' : 'border-slate-200 dark:border-slate-700'}`}>
+                                    <button
+                                        type="button"
+                                        onClick={() => !promoDone && setShowPromo(v => !v)}
+                                        disabled={promoDone}
+                                        className="w-full flex items-start gap-3 p-4 text-left cursor-pointer disabled:cursor-default"
+                                    >
+                                        <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${promoDone ? 'bg-green-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}>
+                                            {promoDone ? <Check size={20} /> : <Tag size={20} />}
+                                        </div>
+                                        <div className="flex-1 min-w-0">
+                                            <span className="font-black text-slate-900 dark:text-white">{promoDone ? 'Promotion activée' : 'Mettre en promotion'}</span>
+                                            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5">
+                                                {promoDone
+                                                    ? `−${promoPct} % pendant ${promoDays} jours : le prix barré s’affiche sur votre produit.`
+                                                    : 'Prix barré + compte à rebours : les clients se décident plus vite.'}
+                                            </p>
+                                        </div>
+                                        {!promoDone && <ChevronRight size={18} className={`text-slate-400 shrink-0 mt-3 transition-transform ${showPromo ? 'rotate-90' : ''}`} />}
+                                    </button>
+                                    {showPromo && !promoDone && (
+                                        <div className="px-4 pb-4 space-y-3">
+                                            <div>
+                                                <p className="text-[11px] font-black uppercase text-slate-500 mb-1.5">Réduction</p>
+                                                <div className="grid grid-cols-3 gap-2">
+                                                    {PROMO_PERCENTS.map(pc => (
+                                                        <button key={pc} type="button" onClick={() => setPromoPct(pc)}
+                                                            className={`py-2.5 rounded-xl border-2 text-sm font-black cursor-pointer ${promoPct === pc ? 'border-orange-500 bg-orange-50 dark:bg-orange-500/10 text-orange-600' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}`}>
+                                                            −{pc} %
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <p className="text-[11px] font-black uppercase text-slate-500 mb-1.5">Pendant</p>
+                                                <div className="grid grid-cols-2 gap-2">
+                                                    {PROMO_DAYS.map(d => (
+                                                        <button key={d} type="button" onClick={() => setPromoDays(d)}
+                                                            className={`py-2.5 rounded-xl border-2 text-sm font-black cursor-pointer ${promoDays === d ? 'border-orange-500 bg-orange-50 dark:bg-orange-500/10 text-orange-600' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}`}>
+                                                            {d} jours
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                            <button type="button" onClick={() => void handlePromo()} disabled={promoSaving}
+                                                className="w-full py-3 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-black text-sm cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-2">
+                                                {promoSaving ? <><Loader2 size={16} className="animate-spin" /> Activation…</> : `Activer −${promoPct} % pendant ${promoDays} jours`}
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <button
+                                    type="button"
+                                    onClick={onSuccess}
+                                    className="w-full py-3 text-sm font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                                >
+                                    {promoDone ? 'Terminé' : 'Plus tard'}
                                 </button>
                             </div>
                         </div>
@@ -236,7 +368,12 @@ export default function AdCampaignModal({ productId, productName, productImages,
                     {step === 1 && (
                         <div>
                             <h2 className="text-lg font-black uppercase italic tracking-tighter mb-1">Où afficher votre pub ?</h2>
-                            <p className="text-[11px] text-slate-400 mb-5">Choisissez l&apos;emplacement le plus adapté à votre budget.</p>
+                            <p className="text-[11px] text-slate-400 mb-5">{isFree ? 'Offert pendant le lancement : choisissez simplement où vous préférez apparaître.' : 'Choisissez l\u2019emplacement le plus adapté à votre budget.'}</p>
+                            {freeStatus.enabled && freeStatus.hasOngoing && (
+                                <p className="text-[11px] font-bold text-amber-700 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-xl px-3 py-2 mb-4">
+                                    Vous avez déjà une publicité offerte en cours : celle-ci sera payante. Vous pourrez en redemander une offerte quand la première sera terminée.
+                                </p>
+                            )}
                             <div className="space-y-3 mb-6">
                                 {/* Hero */}
                                 <button
@@ -248,11 +385,13 @@ export default function AdCampaignModal({ productId, productName, productImages,
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-center gap-2 mb-1">
-                                            <span className="text-sm font-black uppercase">Hero Carousel</span>
+                                            <span className="text-sm font-black uppercase">{placementName('hero')}</span>
                                             <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded-full bg-orange-100 text-orange-600">Meilleure visibilité</span>
                                         </div>
                                         <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">Grande bannière en haut de la page d&apos;accueil. Vue par tous les visiteurs dès leur arrivée sur le site.</p>
-                                        <p className="text-[10px] font-black text-orange-500 mt-1.5">À partir de {fmt(HERO_PRICES_FCFA[3])} FCFA</p>
+                                        {isFree
+                                            ? <p className="text-[10px] font-black mt-1.5"><span className="line-through text-slate-400">{fmt(HERO_PRICES_FCFA[7])} FCFA</span> <span className="text-green-600">OFFERT</span></p>
+                                            : <p className="text-[10px] font-black text-orange-500 mt-1.5">À partir de {fmt(HERO_PRICES_FCFA[3])} FCFA</p>}
                                     </div>
                                     {placement === 'hero' && <Check size={18} className="text-orange-500 shrink-0 mt-1" />}
                                 </button>
@@ -266,11 +405,13 @@ export default function AdCampaignModal({ productId, productName, productImages,
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-center gap-2 mb-1">
-                                            <span className="text-sm font-black uppercase">Vignette Tile</span>
+                                            <span className="text-sm font-black uppercase">{placementName('tile')}</span>
                                             <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded-full bg-blue-100 text-blue-600">Bon rapport qualité/prix</span>
                                         </div>
-                                        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">Vignette affichée sous le carousel principal. Idéal pour une visibilité continue à petit budget.</p>
-                                        <p className="text-[10px] font-black text-orange-500 mt-1.5">À partir de {fmt(TILE_PRICES_FCFA[3])} FCFA</p>
+                                        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">Vignette affichée sous la grande bannière. Idéal pour une visibilité continue à petit budget.</p>
+                                        {isFree
+                                            ? <p className="text-[10px] font-black mt-1.5"><span className="line-through text-slate-400">{fmt(TILE_PRICES_FCFA[7])} FCFA</span> <span className="text-green-600">OFFERT</span></p>
+                                            : <p className="text-[10px] font-black text-orange-500 mt-1.5">À partir de {fmt(TILE_PRICES_FCFA[3])} FCFA</p>}
                                     </div>
                                     {placement === 'tile' && <Check size={18} className="text-orange-500 shrink-0 mt-1" />}
                                 </button>
@@ -355,8 +496,8 @@ export default function AdCampaignModal({ productId, productName, productImages,
                             <p className="text-[11px] text-slate-400 mb-5">Choisissez la durée puis votre date de départ.</p>
 
                             {/* Grille durées */}
-                            <div className="grid grid-cols-4 gap-2 mb-6">
-                                {DURATIONS.map(d => {
+                            <div className={`grid ${isFree ? 'grid-cols-2' : 'grid-cols-4'} gap-2 mb-6`}>
+                                {durations.map(d => {
                                     const p = placement === 'hero' ? HERO_PRICES_FCFA[d] : TILE_PRICES_FCFA[d]
                                     return (
                                         <button
@@ -365,7 +506,9 @@ export default function AdCampaignModal({ productId, productName, productImages,
                                             className={`flex flex-col items-center py-3 px-2 rounded-xl border-2 transition-all ${duration === d ? 'border-orange-500 bg-orange-50 dark:bg-orange-500/5' : 'border-slate-200 dark:border-slate-700 hover:border-orange-300'}`}
                                         >
                                             <span className={`text-sm font-black ${duration === d ? 'text-orange-500' : 'text-slate-700 dark:text-slate-200'}`}>{d}j</span>
-                                            <span className="text-[9px] font-bold text-slate-400 mt-0.5">{fmt(p)} F</span>
+                                            {isFree
+                                                ? <span className="text-[9px] font-bold mt-0.5"><span className="line-through text-slate-400">{fmt(p)} F</span> <span className="text-green-600">0 F</span></span>
+                                                : <span className="text-[9px] font-bold text-slate-400 mt-0.5">{fmt(p)} F</span>}
                                         </button>
                                     )
                                 })}
@@ -475,7 +618,9 @@ export default function AdCampaignModal({ productId, productName, productImages,
                                     </div>
                                     <div className="text-right">
                                         <p className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Total</p>
-                                        <p className="text-lg font-black italic text-orange-500">{fmt(price)} FCFA</p>
+                                        {isFree
+                                            ? <p className="text-lg font-black italic text-green-600">OFFERT</p>
+                                            : <p className="text-lg font-black italic text-orange-500">{fmt(price)} FCFA</p>}
                                     </div>
                                 </div>
                             )}
@@ -483,7 +628,7 @@ export default function AdCampaignModal({ productId, productName, productImages,
                     )}
 
                     {/* ── ÉTAPE 4 : Aperçu ── */}
-                    {step === 4 && (
+                    {step === 4 && !submitted && (
                         <div>
                             <h2 className="text-lg font-black uppercase italic tracking-tighter mb-1">Aperçu de votre pub</h2>
                             <p className="text-[11px] text-slate-400 mb-5">Voici comment votre publicité apparaîtra sur le site.</p>
@@ -518,11 +663,11 @@ export default function AdCampaignModal({ productId, productName, productImages,
                             {/* Récap */}
                             <div className="space-y-2">
                                 {[
-                                    { label: 'Emplacement', value: placement === 'hero' ? 'Hero Carousel' : 'Vignette Tile' },
+                                    { label: 'Emplacement', value: placement ? placementName(placement) : '—' },
                                     { label: 'Durée', value: `${duration} jours` },
                                     { label: 'Date de début', value: startDate ? new Date(startDate + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '—' },
                                     { label: 'Date de fin', value: endDate ? new Date(endDate + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '—' },
-                                    { label: 'Montant à payer', value: `${fmt(price)} FCFA` },
+                                    { label: isFree ? 'Prix' : 'Montant à payer', value: isFree ? `0 FCFA (valeur ${fmt(price)} FCFA)` : `${fmt(price)} FCFA` },
                                 ].map(({ label, value }) => (
                                     <div key={label} className="flex justify-between items-center py-2 border-b border-slate-100 dark:border-slate-800">
                                         <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest">{label}</span>
@@ -543,10 +688,10 @@ export default function AdCampaignModal({ productId, productName, productImages,
                                 Campagne soumise !
                             </h2>
                             <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">
-                                Votre publicité <span className="font-black text-slate-700 dark:text-slate-200">{placement === 'hero' ? 'Hero Carousel' : 'Vignette Tile'}</span> est en attente de validation.
+                                Votre publicité <span className="font-black text-slate-700 dark:text-slate-200">{placement ? placementName(placement) : ''}</span> est en attente de validation.
                             </p>
                             <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-                                L&apos;équipe Mayombe vérifie votre paiement et active votre pub sous peu. Vous recevrez une notification.
+                                {isFree ? 'L\u2019équipe Mayombe vérifie votre pub et la met en ligne sous peu.' : 'L\u2019équipe Mayombe vérifie votre paiement et active votre pub sous peu.'} Vous recevrez une notification.
                             </p>
                             <div className="inline-flex items-center gap-2 text-[10px] font-black uppercase text-slate-400">
                                 <Loader2 size={12} className="animate-spin" />
@@ -621,17 +766,22 @@ export default function AdCampaignModal({ productId, productName, productImages,
                     {step > 0 && step < 5 && !submitted && (
                         <div className="flex gap-3 mt-6">
                             <button
-                                onClick={() => setStep(s => (s - 1) as typeof step)}
+                                onClick={() => { if (step <= startAtStep) { onClose(); return } setStep(s => (s - 1) as typeof step) }}
                                 className="flex items-center gap-1.5 px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-black text-slate-500 hover:text-slate-700 transition-colors"
                             >
                                 <ChevronLeft size={16} /> Retour
                             </button>
                             <button
-                                disabled={!canGoNext()}
-                                onClick={() => setStep(s => (s + 1) as typeof step)}
+                                disabled={!canGoNext() || submitting}
+                                onClick={() => {
+                                    if (step === 4 && isFree) { void handleFreeSubmit(); return }
+                                    setStep(s => (s + 1) as typeof step)
+                                }}
                                 className={`flex-1 flex items-center justify-center gap-1.5 py-3 rounded-xl text-sm font-black uppercase transition-all ${canGoNext() ? 'bg-orange-500 text-white shadow-md shadow-orange-500/20 hover:bg-orange-600' : 'bg-slate-200 dark:bg-slate-700 text-slate-400 cursor-not-allowed'}`}
                             >
-                                {step === 4 ? 'Passer au paiement' : 'Suivant'} <ChevronRight size={16} />
+                                {step === 4 && isFree
+                                    ? (submitting ? <><Loader2 size={16} className="animate-spin" /> Envoi…</> : <>Envoyer pour validation <Check size={16} /></>)
+                                    : <>{step === 4 ? 'Passer au paiement' : 'Suivant'} <ChevronRight size={16} /></>}
                             </button>
                         </div>
                     )}

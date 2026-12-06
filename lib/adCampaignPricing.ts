@@ -27,3 +27,19 @@ export function priceForCampaign(placement: AdPlacement, durationDays: AdDuratio
 }
 
 export const MAX_HERO_SLIDES = 7
+
+/* ── Publicités offertes (FEATURES.freeAds) ── */
+
+/** Valeur de `payment_method` d'une pub offerte (aucun paiement à vérifier). */
+export const FREE_AD_METHOD = 'offert'
+/** Durées autorisées pour une pub offerte (7 jours max). */
+export const FREE_AD_DURATIONS: AdDurationDays[] = [3, 7]
+
+export function isFreeAd(c: { payment_method?: string | null }): boolean {
+    return c.payment_method === FREE_AD_METHOD
+}
+
+/** Noms affichés aux vendeurs (en français simple). */
+export function placementName(p: string): string {
+    return p === 'hero' ? "Grande bannière d'accueil" : 'Petite vignette'
+}

@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * Formulaire multi-étapes « Nouveau produit » (vendeur).
+ * Formulaire « Nouveau produit » (vendeur) — une seule page : photos, l’essentiel, détails facultatifs repliés, aide « ? » par champ.
  *
  * Stabilité & robustesse (résumé des choix d’implémentation) :
  * - **Verrou d’envoi** (`publishingLockRef`) : empêche deux soumissions simultanées avant que React n’ait peint `loading`.
@@ -38,10 +38,11 @@ import {
     subcategoryNeedsSurface,
 } from '@/lib/realEstateListing'
 import {
-    ChevronRight, ChevronLeft, Upload, X, Check, Plus,
-    Loader2, Package, Tag, Palette, FileText, Image as ImageIcon,
+    ChevronDown, Upload, X, Check, Plus,
+    Loader2, Tag, Palette, FileText,
     Camera, Ruler, Crop
 } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { NETWORK_TIMEOUT_MS } from '@/lib/networkTimeouts'
 import { formatNumber } from '@/lib/formatNumber'
 
@@ -758,13 +759,111 @@ async function handleJwtOrPermissionRecovery(
     window.location.href = LOGIN_REDIRECT
 }
 
-const STEPS = [
-    { id: 1, label: 'Infos', icon: Package },
-    { id: 2, label: 'Prix & Stock', icon: Tag },
-    { id: 3, label: 'Variantes', icon: Palette },
-    { id: 4, label: 'Détails', icon: FileText },
-    { id: 5, label: 'Images', icon: ImageIcon },
-]
+// ─── Aide « ? » + exemples (formulaire sur une seule page) ───────────────────
+
+/** Libellé de champ + bouton « ? » qui affiche une aide avec exemple. */
+function HelpLabel({
+    label,
+    help,
+    htmlFor,
+    required,
+    recommended,
+}: {
+    label: string
+    help?: ReactNode
+    htmlFor?: string
+    required?: boolean
+    recommended?: boolean
+}) {
+    const [open, setOpen] = useState(false)
+    return (
+        <div className="mb-2">
+            <div className="flex items-center gap-2">
+                <label htmlFor={htmlFor} className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                    {label}
+                    {required && <span className="text-orange-600" aria-hidden="true"> *</span>}
+                    {recommended && <span className="ml-1 text-xs font-semibold text-slate-500 dark:text-slate-400">(conseillé)</span>}
+                </label>
+                {help && (
+                    <button
+                        type="button"
+                        onClick={() => setOpen(o => !o)}
+                        aria-expanded={open}
+                        aria-label={`Aide et exemple : ${label}`}
+                        className="p-1.5 -m-1 rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+                    >
+                        <span
+                            className={`w-6 h-6 rounded-full border-2 flex items-center justify-center text-xs font-black transition-colors ${open
+                                ? 'border-blue-600 bg-blue-600 text-white'
+                                : 'border-blue-400 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40'
+                                }`}
+                        >
+                            ?
+                        </span>
+                    </button>
+                )}
+            </div>
+            {open && help && (
+                <div className="mt-2 p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/50 text-[13px] leading-relaxed text-blue-900 dark:text-blue-100">
+                    {help}
+                </div>
+            )}
+        </div>
+    )
+}
+
+const NAME_EXAMPLES: Record<string, string[]> = {
+    'Mode & Beauté': ['Robe longue en pagne wax — taille M', 'Perruque brésilienne lisse 20 pouces', 'Baskets Nike Air Force 1 blanches'],
+    'High-Tech': ['Samsung Galaxy A15 — 128 Go, noir', 'Écouteurs sans fil JBL Tune 510BT', 'Chargeur rapide USB-C 25 W'],
+    'Électroménager': ['Réfrigérateur Hisense 205 L — neuf', 'Ventilateur sur pied Binatone 16 pouces', 'Mixeur Moulinex 1,5 L'],
+    'Maison & Déco': ['Canapé 3 places en tissu gris', 'Matelas 2 places 140×190 cm', 'Rideaux occultants 2 pièces'],
+    'Alimentation & Boissons': ['Sac de riz parfumé 25 kg', 'Huile de palme rouge 5 L', 'Pack de 6 jus de fruits 1 L'],
+    'Bébé & Enfants': ['Body bébé coton — lot de 3, 6-12 mois', 'Poussette pliable légère', 'Lait infantile 1er âge 400 g'],
+    'Pharmacie & Santé': ['Tensiomètre électronique bras', 'Savon antiseptique 250 ml', 'Vitamine C 1000 mg — 30 comprimés'],
+    'Bijoux & Montres': ['Bague en argent 925 avec zircon', 'Montre Casio homme bracelet acier', 'Collier plaqué or 45 cm'],
+    'Auto & Moto': ['Plaquettes de frein avant Toyota Corolla', 'Batterie auto 12 V 70 Ah', 'Casque moto intégral taille L'],
+    'Sport & Loisirs': ['Ballon de football taille 5', 'Haltères 2 × 5 kg', 'Maillot de foot Diables Rouges'],
+}
+
+function nameExamples(category: string): string[] {
+    return NAME_EXAMPLES[category] ?? ['Robe longue en pagne wax — taille M', 'Samsung Galaxy A15 — 128 Go, noir', 'Sac de riz parfumé 25 kg']
+}
+
+const DESCRIPTION_EXAMPLES: Record<string, string> = {
+    'Mode & Beauté': 'Robe longue en pagne wax, 100 % coton, neuve. Coupe ajustée, fermeture éclair dans le dos. Idéale pour les cérémonies.',
+    'High-Tech': 'Téléphone neuf, sous emballage. 128 Go, double SIM, batterie 5000 mAh. Livré avec chargeur et coque. Garantie 6 mois.',
+    'Alimentation & Boissons': 'Riz parfumé de qualité, sac de 25 kg. Grains longs, cuisson rapide. Idéal pour la famille.',
+    'Maison & Déco': 'Canapé 3 places neuf, tissu gris facile à nettoyer. Dimensions 200 × 85 cm. Livré monté.',
+}
+
+function descriptionExample(category: string): string {
+    return DESCRIPTION_EXAMPLES[category]
+        ?? 'Produit neuf, de bonne qualité. Ce qui est inclus : … Idéal pour … Disponible tout de suite.'
+}
+
+const SIZE_KIND_LABEL: Record<SizeKind, string> = {
+    none: 'sans taille',
+    clothing: 'tailles vêtements (XS à 3XL)',
+    shoes: 'pointures (35 à 46)',
+    ring: 'tours de doigt (48 à 62)',
+}
+
+/** Tailles les plus vendues, proposées en un clic selon le type et la sous-catégorie. */
+function commonSizesFor(kind: SizeKind, subcategory: string): string[] {
+    if (kind === 'clothing') return ['S', 'M', 'L', 'XL']
+    if (kind === 'shoes') {
+        if (/femme/i.test(subcategory)) return ['36', '37', '38', '39', '40', '41']
+        if (/homme/i.test(subcategory)) return ['40', '41', '42', '43', '44', '45']
+        return ['37', '38', '39', '40', '41', '42', '43', '44']
+    }
+    if (kind === 'ring') return ['50', '52', '54', '56', '58']
+    return []
+}
+
+/** Le poids a son propre champ : on retire l'attribut « Poids — ex: … » des caractéristiques. */
+function detailAttrsFor(category: string): string[] {
+    return (CATEGORY_CONFIG[category]?.attrs ?? []).filter(a => !/^Poids\s+—/.test(a))
+}
 
 /** Catégories spécialisées (non visibles par un marketplace par défaut) */
 const SPECIALIZED_CATEGORIES = ["Pâtisserie & Traiteur", "Alimentation & Boissons", "Immobilier"]
@@ -822,7 +921,6 @@ export default function AddProductForm({
     const publishingLockRef = useRef(false)
     const publishRunIdRef = useRef(0)
 
-    const [step, setStep] = useState(1)
     const [loading, setLoading] = useState(false)
     const [publishProgress, setPublishProgress] = useState(0)
     const [publishLabel, setPublishLabel] = useState('')
@@ -867,6 +965,9 @@ export default function AddProductForm({
 
     // Step 4: Détails
     const [features, setFeatures] = useState<string[]>([''])
+    const [weight, setWeight] = useState('')
+    const [weightUnit, setWeightUnit] = useState<'g' | 'kg'>('g')
+    const detailAttrs = detailAttrsFor(selectedCategory)
 
     // Step 3: Guide des tailles (stocké dans listing_extras.size_guide côté serveur)
     type SizeGuideRow = { chest?: string; waist?: string; hips?: string; length?: string; foot?: string }
@@ -956,10 +1057,11 @@ export default function AddProductForm({
                 setSizes([])
             }
             // Pré-initialiser les champs caractéristiques (seulement si tous vides)
-            if (cfg?.attrs?.length) {
+            const attrsCount = detailAttrsFor(selectedCategory).length
+            if (attrsCount) {
                 setFeatures(prev => {
                     const allEmpty = prev.every(f => !f.trim())
-                    return allEmpty ? Array(cfg.attrs.length).fill('') : prev
+                    return allEmpty ? Array(attrsCount).fill('') : prev
                 })
             }
         }
@@ -1005,10 +1107,14 @@ export default function AddProductForm({
     }, [imageHint])
 
     /** Prêt à publier — calcul synchrone (pas de useMemo) pour éviter tout piège TDZ / deps */
+    const essentialChecklist = [
+        { label: 'Photo', done: !!mainImage },
+        { label: 'Nom', done: !!name.trim() },
+        { label: 'Prix', done: validateProductStep(2, validationCtx) === null },
+        { label: 'Catégorie', done: !!selectedCategory && !!selectedSubcategory },
+    ]
     let publishReadiness: { ok: boolean; hints: string[] }
-    if (step !== 5) {
-        publishReadiness = { ok: true, hints: [] }
-    } else {
+    {
         const hints: string[] = []
         const effectiveSellerId = sellerId?.trim() || sessionUserId?.trim()
         if (!effectiveSellerId) {
@@ -1020,8 +1126,14 @@ export default function AddProductForm({
         if (verificationStatus != null && verificationStatus !== 'verified') {
             hints.push('Terminez la vérification de votre boutique (menu Vérification) avant de publier.')
         }
-        const stepErr = validateProductStep(5, validationCtx)
-        if (stepErr) hints.push(stepErr)
+        // Tout est sur une seule page : on vérifie toutes les parties obligatoires
+        const missingEssential = essentialChecklist.some(i => !i.done)
+        for (const s of [5, 1, 2, 4]) {
+            const stepErr = validateProductStep(s, validationCtx)
+            // Les manques « essentiels » sont déjà visibles dans la liste à cocher
+            if (stepErr && (!missingEssential || s === 4)) hints.push(stepErr)
+        }
+
         if (mainImage) {
             const im = validateImageFile(mainImage)
             if (im) hints.push(im)
@@ -1032,16 +1144,8 @@ export default function AddProductForm({
             const g = validateImageFile(f)
             if (g) hints.push(g)
         }
-        publishReadiness = { ok: hints.length === 0, hints }
+        publishReadiness = { ok: hints.length === 0 && !missingEssential, hints }
     }
-
-    const goNext = () => {
-        const error = validateProductStep(step, validationCtx)
-        if (error) { alert(error); return }
-        setStep(Math.min(step + 1, 5))
-    }
-
-    const goBack = () => setStep(Math.max(step - 1, 1))
 
     const setSizeKindAndReset = (kind: SizeKind) => {
         setSizeKind(kind)
@@ -1234,7 +1338,16 @@ export default function AddProductForm({
 
             const surfaceNum = parseFloat(reSurfaceValue.replace(',', '.'))
             // Étape 4 « Détails » : enregistrés avec le produit (affichés sous le titre de la fiche)
-            const productDetails = buildProductDetails(features, CATEGORY_CONFIG[selectedCategory]?.attrs)
+            const productDetails = buildProductDetails(features, detailAttrs)
+            // Poids : champ dédié, enregistré comme une caractéristique « Poids » (affichée sur la fiche)
+            const weightNum = parseFloat(weight.replace(',', '.'))
+            if (
+                Number.isFinite(weightNum) && weightNum > 0 &&
+                !productDetails.some(d => /^poids$/i.test(d.label))
+            ) {
+                productDetails.unshift({ label: 'Poids', value: `${weight.replace('.', ',')} ${weightUnit}` })
+                if (productDetails.length > 12) productDetails.length = 12
+            }
             const listingExtrasPayload = publishAsRealEstate
                 ? buildListingExtrasV1({
                       offerType: reOfferType,
@@ -1337,142 +1450,219 @@ export default function AddProductForm({
         }
     }
 
-    // ===== PROGRESS BAR =====
-    const progress = ((step - 1) / (STEPS.length - 1)) * 100
-
     return (
         <>
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 overflow-hidden">
-            {/* Step indicator */}
-            <div className="p-6 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center justify-between mb-4">
-                    {STEPS.map((s, i) => {
-                        const Icon = s.icon
-                        const isActive = step === s.id
-                        const isDone = step > s.id
-                        return (
-                            <button
-                                key={s.id}
-                                onClick={() => {
-                                    if (!loading && s.id < step) setStep(s.id)
-                                }}
-                                className="flex flex-col items-center gap-1 relative"
-                            >
-                                <div className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-all ${isDone
-                                    ? 'bg-green-500 text-white'
-                                    : isActive
-                                        ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/30'
-                                        : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
-                                    }`}>
-                                    {isDone ? <Check size={18} /> : <Icon size={18} />}
-                                </div>
-                                <span className={`text-[8px] font-black uppercase hidden sm:block ${isActive ? 'text-orange-500' : 'text-slate-400'}`}>
-                                    {s.label}
-                                </span>
-                            </button>
-                        )
-                    })}
-                </div>
-                {/* Progress bar */}
-                <div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                    <div
-                        className="h-full bg-orange-500 rounded-full transition-all duration-500"
-                        style={{ width: `${progress}%` }}
-                    />
-                </div>
+        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            {/* En-tête */}
+            <div className="px-5 py-5 md:px-8 border-b border-slate-100 dark:border-slate-800">
+                <h2 className="text-xl font-black text-slate-900 dark:text-white">Mettre un produit en ligne</h2>
+                <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                    Remplissez l’essentiel (photo, nom, prix, catégorie) puis publiez. Le reste est facultatif.
+                    Touchez <span className="inline-flex w-5 h-5 rounded-full border-2 border-blue-400 text-blue-600 text-[11px] font-black items-center justify-center align-middle">?</span> pour voir un exemple.
+                </p>
             </div>
 
-            {/* Step content */}
-            <div className="p-6 md:p-8">
-                {/* ===== STEP 1: INFOS ===== */}
-                {step === 1 && (
-                    <div className="space-y-6 max-w-lg">
+            <div className="p-5 md:p-8 space-y-8" aria-busy={loading} data-publish-in-progress={loading || undefined}>
+                {/* ===== 1. PHOTOS ===== */}
+                <section className="space-y-4" aria-labelledby="sec-photos">
+                    <div className="flex items-center gap-2">
+                        <span className="w-7 h-7 rounded-full bg-orange-500 text-white text-sm font-black flex items-center justify-center shrink-0">1</span>
+                        <h3 id="sec-photos" className="text-lg font-black text-slate-900 dark:text-white">Photos</h3>
+                    </div>
+                    <HelpLabel
+                        label="Photo principale"
+                        required
+                        help={
+                            <>
+                                <p>C’est la photo que les clients voient en premier. Prenez-la :</p>
+                                <ul className="mt-1.5 space-y-1 list-disc list-inside">
+                                    <li>à la lumière du jour, près d’une fenêtre ;</li>
+                                    <li>sur un fond uni (mur blanc, drap, carton) ;</li>
+                                    <li>de face, le produit bien au centre.</li>
+                                </ul>
+                                <p className="mt-1.5">Ajoutez ensuite d’autres angles : dos, côté, détail, étiquette.</p>
+                                {selectedCategory && CATEGORY_CONFIG[selectedCategory]?.photoTip && (
+                                    <p className="mt-1.5 font-bold">Pour « {selectedCategory} » : {CATEGORY_CONFIG[selectedCategory].photoTip}</p>
+                                )}
+                            </>
+                        }
+                    />
+                    {imageHint && (
+                        <p role="alert" className="text-sm font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl px-3 py-2">
+                            {imageHint}
+                        </p>
+                    )}
+                        {/* Main image */}
                         <div>
-                            <h3 className="text-lg font-black uppercase italic dark:text-white mb-1">Infos de base</h3>
-                            <p className="text-sm text-slate-400">Décrivez votre produit.</p>
+                            <div className="aspect-[4/5] w-full max-w-[220px] rounded-3xl border-2 border-dashed border-slate-200 dark:border-slate-700 flex items-center justify-center overflow-hidden bg-slate-50 dark:bg-slate-800 relative">
+                                {mainImage ? (
+                                    <>
+                                        <FilePreview file={mainImage} className="w-full h-full object-cover" alt="principale" />
+                                        <button
+                                            type="button"
+                                            onClick={() => setMainImage(null)}
+                                            className="absolute top-3 right-3 w-8 h-8 bg-red-500 text-white rounded-full flex items-center justify-center shadow-lg hover:bg-red-600"
+                                        >
+                                            <X size={14} />
+                                        </button>
+                                        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
+                                            <button
+                                                type="button"
+                                                onClick={() => setCropTarget({ slot: 'main', file: mainImage })}
+                                                className="min-h-[32px] px-3 py-1.5 bg-orange-500 text-white rounded-xl text-[10px] font-black uppercase flex items-center gap-1 hover:bg-orange-600 transition-colors cursor-pointer"
+                                            >
+                                                <Crop size={12} /> Recadrer
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => { setStudioFile(mainImage); setStudioSlot('main'); setStudioOpen(true) }}
+                                                className="min-h-[32px] px-3 py-1.5 bg-black/70 text-white rounded-xl text-[10px] font-black uppercase flex items-center gap-1 hover:bg-black/90 transition-colors cursor-pointer"
+                                            >
+                                                <Camera size={12} /> Studio
+                                            </button>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <label className="absolute inset-0 flex flex-col items-center justify-center gap-2 cursor-pointer p-4 text-center hover:bg-orange-50/60 dark:hover:bg-slate-700/40 transition-colors">
+                                        <Upload size={32} className="text-orange-500" aria-hidden="true" />
+                                        <span className="text-sm font-black text-slate-700 dark:text-slate-200">Ajouter la photo principale</span>
+                                        <span className="text-xs text-slate-500 dark:text-slate-400">Prendre une photo ou choisir dans la galerie · 5 Mo max</span>
+                                        <input
+                                            type="file"
+                                            accept="image/*"
+                                            disabled={loading}
+                                            onChange={(e) => {
+                                                const f = e.target.files?.[0] || null
+                                                const err = validateImageFile(f)
+                                                if (err) {
+                                                    setImageHint(err)
+                                                    e.target.value = ''
+                                                    return
+                                                }
+                                                setMainImage(f)
+                                                if (f) setCropTarget({ slot: 'main', file: f })
+                                                e.target.value = ''
+                                            }}
+                                            className="hidden"
+                                        />
+                                    </label>
+                                )}
+                            </div>
                         </div>
 
-                        <div>
-                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2 block">Nom du produit</label>
-                            <input
-                                value={name}
-                                onChange={e => setName(e.target.value)}
-                                placeholder={
-                                    isRealEstate
-                                        ? 'Ex : Terrain 500 m² — Bacongo, Brazzaville'
-                                        : 'Ex: Perruque brésilienne...'
-                                }
-                                className="w-full p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-orange-400 border border-transparent focus:border-orange-400"
-                            />
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            {/* Catégorie — select compact */}
-                            <div>
-                                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2 block">Catégorie</label>
-                                <select
-                                    value={selectedCategory}
-                                    onChange={e => { setSelectedCategory(e.target.value); setSelectedSubcategory('') }}
-                                    className="w-full p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-orange-400 text-sm font-bold border border-transparent focus:border-orange-400 cursor-pointer"
-                                >
-                                    <option value="">— Choisir —</option>
-                                    {Object.keys(filteredChoix).map(c => (
-                                        <option key={c} value={c}>{c}</option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            {/* Sous-catégorie — select dépendant */}
-                            <div>
-                                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2 block">Sous-catégorie</label>
-                                <select
-                                    value={selectedSubcategory}
-                                    onChange={e => setSelectedSubcategory(e.target.value)}
-                                    disabled={!selectedCategory}
-                                    className="w-full p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-orange-400 text-sm font-bold border border-transparent focus:border-orange-400 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                                >
-                                    <option value="">{selectedCategory ? '— Choisir —' : '— Catégorie d\'abord —'}</option>
-                                    {selectedCategory && filteredChoix[selectedCategory]?.map(sc => (
-                                        <option key={sc} value={sc}>{sc}</option>
-                                    ))}
-                                </select>
-                            </div>
-                        </div>
-
-                        {/* Badge info par catégorie */}
-                        {selectedCategory && CATEGORY_CONFIG[selectedCategory]?.badge && (
-                            <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/40 text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                                <Check size={12} />
-                                {CATEGORY_CONFIG[selectedCategory].badge}
-                            </div>
-                        )}
-
-                        <div>
-                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2 block">Description</label>
-                            <textarea
-                                value={description}
-                                onChange={e => setDescription(e.target.value)}
-                                rows={4}
-                                placeholder="Décrivez votre produit en détail..."
-                                className="w-full p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-orange-400 resize-none"
-                            />
+                    {/* Kit pour améliorer les photos */}
+                    <div className="p-4 rounded-2xl bg-orange-50 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900/50 flex gap-3">
+                        <Camera size={22} className="text-orange-600 dark:text-orange-400 shrink-0 mt-0.5" aria-hidden="true" />
+                        <div className="min-w-0 text-sm text-slate-700 dark:text-slate-300 space-y-1">
+                            <p className="font-black text-orange-700 dark:text-orange-300">Améliorer vos photos</p>
+                            <p>Après avoir ajouté une photo, deux boutons apparaissent dessus :</p>
+                            <p><Crop size={13} className="inline -mt-0.5 text-orange-600" aria-hidden="true" /> <strong>Recadrer</strong> : centre le produit au bon format pour le site.</p>
+                            <p><Camera size={13} className="inline -mt-0.5 text-orange-600" aria-hidden="true" /> <strong>Studio</strong> : ajoute des flèches de dimensions ou un texte (ex : « 60 cm », « Neuf »).</p>
                         </div>
                     </div>
-                )}
 
-                {/* ===== STEP 2: PRIX & STOCK ===== */}
-                {step === 2 && (
-                    <div className="space-y-6 max-w-lg">
-                        <div>
-                            <h3 className="text-lg font-black uppercase italic dark:text-white mb-1">
-                                {isRealEstate ? 'Prix annonce immobilière' : 'Prix & Stock'}
-                            </h3>
-                            <p className="text-sm text-slate-400">
-                                {isRealEstate
-                                    ? 'Les détails (quartier, surface, statut foncier) sont à l’étape « Détails ».'
-                                    : 'Définissez le prix et la disponibilité.'}
-                            </p>
-                        </div>
+                    <HelpLabel
+                        label={`Autres photos (${gallery.filter(Boolean).length}/5)`}
+                        help={
+                            <p>3 photos de plus suffisent souvent : une de dos, une de côté, un gros plan (tissu, écran, étiquette). Plus les clients voient, plus ils achètent.</p>
+                        }
+                    />
+                            <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
+                                {gallery.map((file, i) => (
+                                    <div key={i} className="aspect-[4/5] rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 flex items-center justify-center relative bg-slate-50 dark:bg-slate-800 overflow-hidden">
+                                        {file ? (
+                                            <>
+                                                <FilePreview file={file} className="w-full h-full object-cover" alt={`gallery-${i}`} />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => { const n = [...gallery]; n[i] = null; setGallery(n) }}
+                                                    className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-[10px]"
+                                                >
+                                                    <X size={10} />
+                                                </button>
+                                                <div className="absolute bottom-1 inset-x-1 flex justify-center gap-1">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setCropTarget({ slot: i, file })}
+                                                        className="w-7 h-7 bg-orange-500 text-white rounded-lg flex items-center justify-center hover:bg-orange-600 cursor-pointer"
+                                                        aria-label="Recadrer"
+                                                        title="Recadrer"
+                                                    >
+                                                        <Crop size={12} />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setStudioFile(file); setStudioSlot(i); setStudioOpen(true) }}
+                                                        className="w-7 h-7 bg-black/70 text-white rounded-lg flex items-center justify-center hover:bg-black/90 cursor-pointer"
+                                                        aria-label="Studio photo"
+                                                        title="Studio photo"
+                                                    >
+                                                        <Camera size={12} />
+                                                    </button>
+                                                </div>
+                                            </>
+                                        ) : (
+                                            <label className="flex flex-col items-center gap-1 cursor-pointer">
+                                                <span className="text-xl text-slate-300">+</span>
+                                                <input
+                                                    type="file"
+                                                    accept="image/*"
+                                                    disabled={loading}
+                                                    onChange={(e) => {
+                                                        const f = e.target.files?.[0] || null
+                                                        const err = validateImageFile(f)
+                                                        if (err) {
+                                                            setImageHint(err)
+                                                            e.target.value = ''
+                                                            return
+                                                        }
+                                                        const n = [...gallery]
+                                                        n[i] = f
+                                                        setGallery(n)
+                                                    }}
+                                                    className="hidden"
+                                                />
+                                            </label>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                </section>
+
+                {/* ===== 2. L'ESSENTIEL ===== */}
+                <section className="space-y-6 max-w-xl" aria-labelledby="sec-essentiel">
+                    <div className="flex items-center gap-2">
+                        <span className="w-7 h-7 rounded-full bg-orange-500 text-white text-sm font-black flex items-center justify-center shrink-0">2</span>
+                        <h3 id="sec-essentiel" className="text-lg font-black text-slate-900 dark:text-white">L’essentiel</h3>
+                    </div>
+
+                    <div>
+                        <HelpLabel
+                            htmlFor="ap-name"
+                            label="Nom du produit"
+                            required
+                            help={
+                                <>
+                                    <p>Dites ce que c’est + la marque ou le modèle + un détail utile.</p>
+                                    <p className="mt-1.5 font-bold">Exemples :</p>
+                                    <ul className="mt-1 space-y-1 list-disc list-inside">
+                                        {nameExamples(selectedCategory).map((ex) => <li key={ex}>{ex}</li>)}
+                                    </ul>
+                                </>
+                            }
+                        />
+                        <input
+                            id="ap-name"
+                            value={name}
+                            onChange={e => setName(e.target.value)}
+                            placeholder={
+                                isRealEstate
+                                    ? 'Ex : Terrain 500 m² — Bacongo, Brazzaville'
+                                    : `Ex : ${nameExamples(selectedCategory)[0]}`
+                            }
+                            className="w-full p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 text-base text-slate-900 dark:text-white outline-none border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-orange-400 focus:border-orange-400"
+                        />
+                    </div>
 
                         {isRealEstate && (
                             <div className="p-5 bg-amber-50 dark:bg-amber-950/20 rounded-2xl border border-amber-200 dark:border-amber-800/40 space-y-4">
@@ -1525,69 +1715,37 @@ export default function AddProductForm({
                             </div>
                         )}
 
-                        <div>
-                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2 block">
-                                {isRealEstate && (rePriceOnRequest || rePriceNegotiable)
-                                    ? 'Prix affiché (FCFA) — optionnel si négociable / sur demande'
-                                    : 'Prix (FCFA)'}
-                            </label>
-                            <div className="relative">
-                                <input
-                                    type="number"
-                                    value={price}
-                                    onChange={e => setPrice(e.target.value)}
-                                    placeholder={isRealEstate ? '0 ou montant' : 'Ex: 15000'}
-                                    disabled={isRealEstate && rePriceOnRequest}
-                                    className="w-full p-4 pr-20 rounded-2xl bg-slate-50 dark:bg-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-orange-400 text-2xl font-black disabled:opacity-50"
-                                />
-                                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 font-black text-sm">FCFA</span>
-                            </div>
-                            {!isRealEstate && price && parseInt(price) >= 100 && (
-                                <p className="text-[10px] text-green-600 font-bold mt-2">
-                                    Prix de vente : {formatNumber(parseInt(price))} FCFA
-                                </p>
-                            )}
-                            {isRealEstate && parseInt(price, 10) >= 100 && !rePriceOnRequest && (
-                                <p className="text-[10px] text-green-600 font-bold mt-2">
-                                    Prix de vente : {formatNumber(parseInt(price, 10))} FCFA
-                                </p>
-                            )}
+                    <div>
+                        <HelpLabel
+                            htmlFor="ap-price"
+                            label={isRealEstate && (rePriceOnRequest || rePriceNegotiable) ? 'Prix (FCFA) — facultatif si négociable / sur demande' : 'Prix (FCFA)'}
+                            required={!(isRealEstate && (rePriceOnRequest || rePriceNegotiable))}
+                            help={
+                                <>
+                                    <p>Le prix d’un article, en FCFA, <strong>sans</strong> la livraison (elle est ajoutée automatiquement au moment de la commande).</p>
+                                    <p className="mt-1.5">Écrivez seulement les chiffres, sans espace ni point. Ex : <strong>15000</strong> pour 15 000 FCFA.</p>
+                                </>
+                            }
+                        />
+                        <div className="relative">
+                            <input
+                                id="ap-price"
+                                type="number"
+                                inputMode="numeric"
+                                value={price}
+                                onChange={e => setPrice(e.target.value)}
+                                placeholder={isRealEstate ? '0 ou montant' : 'Ex : 15000'}
+                                disabled={isRealEstate && rePriceOnRequest}
+                                className="w-full p-4 pr-20 rounded-2xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white outline-none border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-orange-400 focus:border-orange-400 text-2xl font-black disabled:opacity-50"
+                            />
+                            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 font-black text-sm">FCFA</span>
                         </div>
-
-                        {/* Ancien prix barré — fonctionnalité pro/premium uniquement */}
-                        {!isRealEstate && (subscriptionPlan === 'pro' || subscriptionPlan === 'premium') && (
-                        <div className="p-5 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/20 rounded-2xl border border-amber-200/60 dark:border-amber-800/40 space-y-3">
-                            <div className="flex items-center gap-2">
-                                <span className="text-xs font-black uppercase tracking-widest text-amber-700 dark:text-amber-400">Prix barré (optionnel)</span>
-                                <span className="text-[10px] font-bold bg-amber-500 text-white px-2 py-0.5 rounded-full">
-                                    {subscriptionPlan === 'premium' ? 'Premium' : 'Pro'}
-                                </span>
-                            </div>
-                            <p className="text-[10px] text-amber-700/70 dark:text-amber-400/70 font-semibold -mt-1">
-                                Affichez l'ancien prix barré pour montrer la réduction. Doit être supérieur au prix actuel.
+                        {parseInt(price, 10) >= 100 && !(isRealEstate && rePriceOnRequest) && (
+                            <p className="text-xs text-green-700 dark:text-green-400 font-bold mt-2">
+                                Les clients verront : {formatNumber(parseInt(price, 10))} FCFA
                             </p>
-                            <div className="relative">
-                                <input
-                                    type="number"
-                                    value={comparePrice}
-                                    onChange={e => setComparePrice(e.target.value)}
-                                    placeholder="Ex: 8000"
-                                    className="w-full p-4 pr-20 rounded-2xl bg-white dark:bg-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-amber-400 text-xl font-black line-through text-slate-400"
-                                />
-                                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 font-black text-sm">FCFA</span>
-                            </div>
-                            {comparePrice && price && parseInt(comparePrice) > parseInt(price) && (
-                                <p className="text-[10px] text-green-600 dark:text-green-400 font-bold">
-                                    Réduction affichée : -{Math.round((1 - parseInt(price) / parseInt(comparePrice)) * 100)}% sur la fiche produit
-                                </p>
-                            )}
-                            {comparePrice && price && parseInt(comparePrice) <= parseInt(price) && (
-                                <p className="text-[10px] text-red-500 font-bold">
-                                    L'ancien prix doit être supérieur au prix actuel.
-                                </p>
-                            )}
-                        </div>
                         )}
+                    </div>
 
                         {!isRealEstate && (
                         <div className="p-5 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 space-y-4">
@@ -1617,32 +1775,127 @@ export default function AddProductForm({
                             )}
                         </div>
                         )}
-                    </div>
-                )}
 
-                {/* ===== STEP 3: VARIANTES (100 % clics, pas de saisie libre) ===== */}
-                {step === 3 && (
-                    <div className="space-y-6 max-w-lg">
-                        <div>
-                            <h3 className="text-lg font-black uppercase italic dark:text-white mb-1">Variantes</h3>
-                            <p className="text-sm text-slate-400">
-                                {isRealEstate
-                                    ? 'Les annonces immobilières n’utilisent pas les variantes taille/couleur. Passez à l’étape suivante.'
-                                    : 'Cochez les tailles et couleurs proposées. Laissez vide pour un produit sans variante (ex. électronique).'}
-                            </p>
+                    <div>
+                        <HelpLabel
+                            label="Catégorie"
+                            required
+                            help={
+                                <>
+                                    <p>Elle aide les clients à trouver votre produit. Elle nous permet aussi de vous proposer les bonnes tailles et les bonnes caractéristiques.</p>
+                                    <p className="mt-1.5">Ex : une robe → <strong>Mode & Beauté › Vêtements Femme</strong> ; un téléphone → <strong>High-Tech › Smartphones & Tablettes</strong>.</p>
+                                </>
+                            }
+                        />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <select
+                                aria-label="Catégorie"
+                                value={selectedCategory}
+                                onChange={e => { setSelectedCategory(e.target.value); setSelectedSubcategory('') }}
+                                className="w-full p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white outline-none border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-orange-400 text-base font-bold cursor-pointer"
+                            >
+                                <option value="">— Catégorie —</option>
+                                {Object.keys(filteredChoix).map(c => (
+                                    <option key={c} value={c}>{c}</option>
+                                ))}
+                            </select>
+                            <select
+                                aria-label="Sous-catégorie"
+                                value={selectedSubcategory}
+                                onChange={e => setSelectedSubcategory(e.target.value)}
+                                disabled={!selectedCategory}
+                                className="w-full p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white outline-none border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-orange-400 text-base font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                <option value="">{selectedCategory ? '— Sous-catégorie —' : '— Catégorie d’abord —'}</option>
+                                {selectedCategory && filteredChoix[selectedCategory]?.map(sc => (
+                                    <option key={sc} value={sc}>{sc}</option>
+                                ))}
+                            </select>
                         </div>
-
-                        {isRealEstate && (
-                            <div className="p-5 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-dashed border-slate-300 dark:border-slate-600 text-center text-sm text-slate-500 dark:text-slate-400 font-bold">
-                                Étape sans action pour l’immobilier — cliquez sur « Suivant ».
-                            </div>
+                        {selectedCategory && CATEGORY_CONFIG[selectedCategory]?.badge && (
+                            <p className="mt-2 flex items-center gap-2 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                                <Check size={12} aria-hidden="true" />
+                                Conseil : {CATEGORY_CONFIG[selectedCategory].badge}
+                            </p>
                         )}
+                    </div>
 
+                    <div>
+                        <HelpLabel
+                            htmlFor="ap-desc"
+                            label="Description"
+                            recommended
+                            help={
+                                <>
+                                    <p>En 2 ou 3 phrases : ce que c’est, l’état (neuf / occasion), ce qui est inclus, pour qui.</p>
+                                    <p className="mt-1.5 font-bold">Exemple :</p>
+                                    <p className="mt-1 italic">{descriptionExample(selectedCategory)}</p>
+                                </>
+                            }
+                        />
+                        <textarea
+                            id="ap-desc"
+                            value={description}
+                            onChange={e => setDescription(e.target.value)}
+                            rows={4}
+                            placeholder="Ce que c’est, l’état, ce qui est inclus…"
+                            className="w-full p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 text-base text-slate-900 dark:text-white outline-none border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-orange-400 focus:border-orange-400 resize-none"
+                        />
+                    </div>
+                </section>
+
+                {/* ===== 3. DÉTAILS FACULTATIFS ===== */}
+                <section className="space-y-3 max-w-xl" aria-labelledby="sec-plus">
+                    <div className="flex items-center gap-2">
+                        <span className="w-7 h-7 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-black flex items-center justify-center shrink-0">3</span>
+                        <h3 id="sec-plus" className="text-lg font-black text-slate-900 dark:text-white">Ajouter plus de détails <span className="text-sm font-semibold text-slate-500">(facultatif)</span></h3>
+                    </div>
+                    <p className="text-sm text-slate-600 dark:text-slate-400">Un produit bien détaillé rassure et se vend mieux. Touchez une ligne pour l’ouvrir.</p>
+
+                    {!isRealEstate && (
+                        <details className="group rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 open:shadow-sm">
+                            <summary className="flex items-center gap-3 p-4 cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
+                                <Palette size={18} className="text-orange-500 shrink-0" aria-hidden="true" />
+                                <span className="flex-1 min-w-0">
+                                    <span className="block font-bold text-slate-900 dark:text-white">Tailles et couleurs</span>
+                                    <span className="block text-xs text-slate-500 dark:text-slate-400">
+                                        {sizes.length + selectedColors.length > 0
+                                            ? `${sizes.length} taille(s), ${selectedColors.length} couleur(s) choisie(s)`
+                                            : sizeKind !== 'none'
+                                                ? `Suggéré : ${SIZE_KIND_LABEL[sizeKind]}`
+                                                : 'Si votre produit existe en plusieurs tailles ou couleurs'}
+                                    </span>
+                                </span>
+                                <ChevronDown size={18} className="text-slate-400 transition-transform group-open:rotate-180 shrink-0" aria-hidden="true" />
+                            </summary>
+                            <div className="px-4 pb-5 space-y-6">
+                                {sizeKind !== 'none' && (selectedSubcategory || selectedCategory) && (
+                                    <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/40 text-sm text-emerald-800 dark:text-emerald-300 space-y-2">
+                                        <p>
+                                            <strong>Tailles suggérées</strong> pour « {selectedSubcategory || selectedCategory} » : {SIZE_KIND_LABEL[sizeKind]}.
+                                        </p>
+                                        <button
+                                            type="button"
+                                            onClick={() => setSizes(commonSizesFor(sizeKind, selectedSubcategory))}
+                                            className="min-h-[40px] px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black hover:bg-emerald-700 cursor-pointer transition-colors"
+                                        >
+                                            Cocher les tailles courantes ({commonSizesFor(sizeKind, selectedSubcategory).join(', ')})
+                                        </button>
+                                    </div>
+                                )}
                         {/* Tailles : type puis cases prédéfinies */}
                         {!isRealEstate && (
                         <>
                         <div className="p-5 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 space-y-4">
-                            <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Tailles</span>
+                            <HelpLabel
+                                label="Tailles"
+                                help={
+                                    <>
+                                        <p>Choisissez le type de taille, puis cochez <strong>seulement</strong> les tailles que vous avez vraiment. Le client choisira la sienne en commandant.</p>
+                                        <p className="mt-1.5">Ex : vous avez cette robe en M et L → cochez M et L. Pour un téléphone ou un sac → « Sans taille ».</p>
+                                    </>
+                                }
+                            />
                             <div className="flex flex-wrap gap-2">
                                 {([
                                     { kind: 'none' as const, label: 'Sans taille' },
@@ -1799,8 +2052,13 @@ export default function AddProductForm({
 
                         {/* Couleurs : pastilles uniquement (noms en accessibilité seulement) */}
                         <div>
-                            <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-3 block">Couleurs</span>
-                            <div className="grid grid-cols-6 sm:grid-cols-6 gap-3">
+                            <HelpLabel
+                                label="Couleurs"
+                                help={
+                                    <p>Cochez les couleurs disponibles. Ex : ce t-shirt existe en noir et en blanc → cochez Noir et Blanc. Si une seule couleur, vous pouvez laisser vide.</p>
+                                }
+                            />
+                            <div className="flex flex-wrap gap-2">
                                 {PRODUCT_VARIANT_COLORS.map((color) => {
                                     const isSelected = selectedColors.includes(color.name)
                                     return (
@@ -1811,7 +2069,7 @@ export default function AddProductForm({
                                             title={color.name}
                                             aria-label={color.name}
                                             aria-pressed={isSelected}
-                                            className={`flex justify-center p-1.5 rounded-full transition-all ${isSelected
+                                            className={`shrink-0 flex justify-center p-1 rounded-full cursor-pointer transition-all ${isSelected
                                                 ? 'ring-2 ring-orange-500 ring-offset-2 ring-offset-white dark:ring-offset-slate-900 scale-110'
                                                 : 'hover:ring-2 hover:ring-slate-300 dark:hover:ring-slate-600'
                                                 }`}
@@ -1829,23 +2087,76 @@ export default function AddProductForm({
                         </div>
                         </>
                         )}
-                    </div>
-                )}
+                            </div>
+                        </details>
+                    )}
 
-                {/* ===== STEP 4: DÉTAILS ===== */}
-                {step === 4 && (
-                    <div className="space-y-6 max-w-lg">
-                        <div>
-                            <h3 className="text-lg font-black uppercase italic dark:text-white mb-1">
-                                {isRealEstate ? 'Localisation & bien' : 'Détails du produit'}
-                            </h3>
-                            <p className="text-sm text-slate-400">
-                                {isRealEstate
-                                    ? 'Informations affichées sur la fiche annonce (confiance & recherche).'
-                                    : 'Ajoutez des caractéristiques clés (optionnel).'}
-                            </p>
-                        </div>
+                    <details open={isRealEstate || undefined} className="group rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 open:shadow-sm">
+                        <summary className="flex items-center gap-3 p-4 cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
+                            <FileText size={18} className="text-orange-500 shrink-0" aria-hidden="true" />
+                            <span className="flex-1 min-w-0">
+                                <span className="block font-bold text-slate-900 dark:text-white">{isRealEstate ? 'Localisation et bien' : 'Poids et caractéristiques'}</span>
+                                <span className="block text-xs text-slate-500 dark:text-slate-400">
+                                    {isRealEstate ? 'Ville, quartier, surface, statut foncier' : 'Poids, matière, marque, garantie…'}
+                                </span>
+                            </span>
+                            <ChevronDown size={18} className="text-slate-400 transition-transform group-open:rotate-180 shrink-0" aria-hidden="true" />
+                        </summary>
+                        <div className="px-4 pb-5 space-y-5">
+                            {!isRealEstate && (
+                                <div>
+                                    <HelpLabel
+                                        htmlFor="ap-weight"
+                                        label="Poids"
+                                        help={
+                                            <>
+                                                <p>Le poids du produit (avec son emballage si possible). Il rassure le client et aide pour la livraison.</p>
+                                                <p className="mt-1.5">Ex : téléphone <strong>200 g</strong> · paire de chaussures <strong>900 g</strong> · sac de riz <strong>25 kg</strong>.</p>
+                                            </>
+                                        }
+                                    />
+                                    <div className="flex gap-2">
+                                        <input
+                                            id="ap-weight"
+                                            type="text"
+                                            inputMode="decimal"
+                                            value={weight}
+                                            onChange={e => setWeight(e.target.value.replace(/[^0-9.,]/g, '').slice(0, 8))}
+                                            placeholder={weightUnit === 'kg' ? 'Ex : 2,5' : 'Ex : 500'}
+                                            className="flex-1 min-w-0 p-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-base text-slate-900 dark:text-white outline-none border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-orange-400"
+                                        />
+                                        <div className="flex rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden" role="group" aria-label="Unité de poids">
+                                            {(['g', 'kg'] as const).map(u => (
+                                                <button
+                                                    key={u}
+                                                    type="button"
+                                                    onClick={() => setWeightUnit(u)}
+                                                    aria-pressed={weightUnit === u}
+                                                    className={`min-w-[52px] px-3 text-sm font-black cursor-pointer transition-colors ${weightUnit === u ? 'bg-orange-500 text-white' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'}`}
+                                                >
+                                                    {u}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
 
+                            {!isRealEstate && (
+                                <HelpLabel
+                                    label="Caractéristiques"
+                                    help={
+                                        <>
+                                            <p>Les infos importantes, une par ligne. Elles s’affichent sous le titre de votre produit.</p>
+                                            <p className="mt-1.5 font-bold">Exemples pour {selectedCategory || 'votre produit'} :</p>
+                                            <ul className="mt-1 space-y-1 list-disc list-inside">
+                                                {(detailAttrs.length ? detailAttrs : ['Matière — ex: 100% coton', 'Garantie — ex: 6 mois', 'Origine — ex: Congo']).map(a => <li key={a}>{a}</li>)}
+                                            </ul>
+                                            <p className="mt-1.5">Astuce : vous pouvez écrire « Marque : Samsung » sur une ligne.</p>
+                                        </>
+                                    }
+                                />
+                            )}
                         {isRealEstate && (
                             <div className="space-y-4 p-5 rounded-2xl border border-amber-200 dark:border-amber-800/50 bg-amber-50/40 dark:bg-amber-950/15">
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -2001,7 +2312,7 @@ export default function AddProductForm({
                                         value={feat}
                                         onChange={e => updateFeature(i, e.target.value)}
                                         placeholder={
-                                            CATEGORY_CONFIG[selectedCategory]?.attrs?.[i]
+                                            detailAttrs[i]
                                             ?? `Caractéristique ${i + 1} (ex: Matière 100% coton)`
                                         }
                                         className="flex-1 p-3 rounded-xl bg-slate-50 dark:bg-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-orange-400 text-sm"
@@ -2026,241 +2337,108 @@ export default function AddProductForm({
                         >
                             <Plus size={14} /> Ajouter une caractéristique
                         </button>
+                        </div>
+                    </details>
 
-                        {CATEGORY_CONFIG[selectedCategory]?.attrs ? (
-                            <div className="bg-blue-50 dark:bg-blue-950/20 rounded-2xl p-5 border border-blue-100 dark:border-blue-800/40">
-                                <p className="text-[10px] font-black uppercase text-blue-500 dark:text-blue-400 mb-2">
-                                    Attributs recommandés — {selectedCategory}
-                                </p>
-                                <ul className="text-xs text-blue-700 dark:text-blue-300 space-y-1">
-                                    {CATEGORY_CONFIG[selectedCategory].attrs.map((a, i) => (
-                                        <li key={i}>• {a}</li>
-                                    ))}
-                                </ul>
+                    {!isRealEstate && (subscriptionPlan === 'pro' || subscriptionPlan === 'premium') && (
+                        <details className="group rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 open:shadow-sm">
+                            <summary className="flex items-center gap-3 p-4 cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
+                                <Tag size={18} className="text-orange-500 shrink-0" aria-hidden="true" />
+                                <span className="flex-1 min-w-0">
+                                    <span className="block font-bold text-slate-900 dark:text-white">Prix barré</span>
+                                    <span className="block text-xs text-slate-500 dark:text-slate-400">Montrer l’ancien prix pour afficher la réduction</span>
+                                </span>
+                                <ChevronDown size={18} className="text-slate-400 transition-transform group-open:rotate-180 shrink-0" aria-hidden="true" />
+                            </summary>
+                            <div className="px-4 pb-5">
+                        <div className="p-5 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/20 rounded-2xl border border-amber-200/60 dark:border-amber-800/40 space-y-3">
+                            <div className="flex items-center gap-2">
+                                <span className="text-xs font-black uppercase tracking-widest text-amber-700 dark:text-amber-400">Prix barré (optionnel)</span>
+                                <span className="text-[10px] font-bold bg-amber-500 text-white px-2 py-0.5 rounded-full">
+                                    {subscriptionPlan === 'premium' ? 'Premium' : 'Pro'}
+                                </span>
                             </div>
-                        ) : (
-                            <div className="bg-slate-50 dark:bg-slate-800 rounded-2xl p-5 border border-slate-100 dark:border-slate-700">
-                                <p className="text-[10px] font-black uppercase text-slate-400 mb-2">Exemples :</p>
-                                <ul className="text-xs text-slate-500 space-y-1">
-                                    <li>Matière : 100% coton bio</li>
-                                    <li>Poids : 250g</li>
-                                    <li>Garantie : 1 an</li>
-                                    <li>Origine : Congo-Brazzaville</li>
-                                </ul>
+                            <p className="text-[10px] text-amber-700/70 dark:text-amber-400/70 font-semibold -mt-1">
+                                Affichez l'ancien prix barré pour montrer la réduction. Doit être supérieur au prix actuel.
+                            </p>
+                            <div className="relative">
+                                <input
+                                    type="number"
+                                    value={comparePrice}
+                                    onChange={e => setComparePrice(e.target.value)}
+                                    placeholder="Ex: 8000"
+                                    className="w-full p-4 pr-20 rounded-2xl bg-white dark:bg-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-amber-400 text-xl font-black line-through text-slate-400"
+                                />
+                                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 font-black text-sm">FCFA</span>
                             </div>
-                        )}
-                    </div>
-                )}
-
-                {/* ===== STEP 5: IMAGES ===== */}
-                {step === 5 && (
-                    <div className="space-y-6" aria-busy={loading} data-publish-in-progress={loading || undefined}>
-                        <div>
-                            <h3 className="text-lg font-black uppercase italic dark:text-white mb-1">Photos du produit</h3>
-                            <p className="text-sm text-slate-400">Image principale obligatoire · 3 photos supplémentaires recommandées (max 5 Mo / image).</p>
-                            {selectedCategory && CATEGORY_CONFIG[selectedCategory]?.photoTip && (
-                                <p className="text-[11px] font-bold text-blue-600 dark:text-blue-400 mt-1.5">
-                                    📷 {CATEGORY_CONFIG[selectedCategory].photoTip}
-                                </p>
-                            )}
-                            {imageHint && (
-                                <p className="mt-3 text-xs font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl px-3 py-2">
-                                    {imageHint}
+                            {comparePrice && price && parseInt(comparePrice) > parseInt(price) && (
+                                <p className="text-[10px] text-green-600 dark:text-green-400 font-bold">
+                                    Réduction affichée : -{Math.round((1 - parseInt(price) / parseInt(comparePrice)) * 100)}% sur la fiche produit
                                 </p>
                             )}
-                            {!publishReadiness.ok && publishReadiness.hints.length > 0 && !loading && (
-                                <ul className="mt-3 text-[11px] text-slate-500 dark:text-slate-400 space-y-1 list-disc list-inside">
-                                    {publishReadiness.hints.slice(0, 4).map((h, idx) => (
-                                        <li key={idx}>{h}</li>
-                                    ))}
-                                </ul>
+                            {comparePrice && price && parseInt(comparePrice) <= parseInt(price) && (
+                                <p className="text-[10px] text-red-500 font-bold">
+                                    L'ancien prix doit être supérieur au prix actuel.
+                                </p>
                             )}
                         </div>
+                            </div>
+                        </details>
+                    )}
+                </section>
 
-                        {/* Studio Photo — CTA */}
-                        <div className="p-4 rounded-2xl bg-gradient-to-r from-orange-950/30 to-amber-950/30 border border-orange-800/30 flex items-center gap-3">
-                            <Camera size={22} className="text-orange-400 shrink-0" />
-                            <div className="flex-1 min-w-0">
-                                <p className="text-sm font-black text-orange-300 uppercase tracking-wide">Studio Photo</p>
-                                <p className="text-[11px] text-orange-400/70">Bouton « Recadrer » sur chaque photo pour la cadrer comme sur le site (4:5). « Studio » pour ajouter des flèches de dimensions ou du texte.</p>
+                {/* ===== PUBLIER ===== */}
+                <section className="max-w-xl space-y-4 pt-2" aria-label="Publier">
+                    {!loading && (
+                        <ul className="grid grid-cols-2 gap-2" aria-label="Ce qu’il faut pour publier">
+                            {essentialChecklist.map(item => (
+                                <li
+                                    key={item.label}
+                                    className={`flex items-center gap-2 text-sm font-bold rounded-xl px-3 py-2 border ${item.done
+                                        ? 'bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-800/50 text-green-800 dark:text-green-300'
+                                        : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                                        }`}
+                                >
+                                    <span className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${item.done ? 'bg-green-600 text-white' : 'border-2 border-slate-300 dark:border-slate-600'}`} aria-hidden="true">
+                                        {item.done && <Check size={12} />}
+                                    </span>
+                                    <span>{item.label}</span>
+                                    <span className="sr-only">{item.done ? ' : fait' : ' : à faire'}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                    {!loading && !publishReadiness.ok && publishReadiness.hints.length > 0 && (
+                        <ul className="text-sm text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-xl px-4 py-3 space-y-1 list-disc list-inside">
+                            {publishReadiness.hints.slice(0, 4).map((h, idx) => (
+                                <li key={idx}>{h}</li>
+                            ))}
+                        </ul>
+                    )}
+                    {loading && (
+                        <div className="w-full space-y-1.5" role="status">
+                            <div className="flex justify-between text-xs font-black text-slate-600 dark:text-slate-400">
+                                <span>{publishLabel || 'Publication…'}</span>
+                                <span>{publishProgress}%</span>
+                            </div>
+                            <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                <div
+                                    className="h-full bg-green-500 rounded-full transition-[width] duration-300 ease-out"
+                                    style={{ width: `${Math.max(publishProgress, 3)}%` }}
+                                />
                             </div>
                         </div>
-
-                        {/* Main image */}
-                        <div>
-                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2 block">Image principale</label>
-                            <div className="aspect-[4/5] max-w-xs rounded-3xl border-2 border-dashed border-slate-200 dark:border-slate-700 flex items-center justify-center overflow-hidden bg-slate-50 dark:bg-slate-800 relative">
-                                {mainImage ? (
-                                    <>
-                                        <FilePreview file={mainImage} className="w-full h-full object-cover" alt="principale" />
-                                        <button
-                                            type="button"
-                                            onClick={() => setMainImage(null)}
-                                            className="absolute top-3 right-3 w-8 h-8 bg-red-500 text-white rounded-full flex items-center justify-center shadow-lg hover:bg-red-600"
-                                        >
-                                            <X size={14} />
-                                        </button>
-                                        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
-                                            <button
-                                                type="button"
-                                                onClick={() => setCropTarget({ slot: 'main', file: mainImage })}
-                                                className="min-h-[32px] px-3 py-1.5 bg-orange-500 text-white rounded-xl text-[10px] font-black uppercase flex items-center gap-1 hover:bg-orange-600 transition-colors cursor-pointer"
-                                            >
-                                                <Crop size={12} /> Recadrer
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => { setStudioFile(mainImage); setStudioSlot('main'); setStudioOpen(true) }}
-                                                className="min-h-[32px] px-3 py-1.5 bg-black/70 text-white rounded-xl text-[10px] font-black uppercase flex items-center gap-1 hover:bg-black/90 transition-colors cursor-pointer"
-                                            >
-                                                <Camera size={12} /> Studio
-                                            </button>
-                                        </div>
-                                    </>
-                                ) : (
-                                    <label className="flex flex-col items-center gap-2 cursor-pointer">
-                                        <Upload size={32} className="text-slate-300" />
-                                        <span className="text-[10px] font-black uppercase text-slate-400">Cliquez pour ajouter</span>
-                                        <input
-                                            type="file"
-                                            accept="image/*"
-                                            disabled={loading}
-                                            onChange={(e) => {
-                                                const f = e.target.files?.[0] || null
-                                                const err = validateImageFile(f)
-                                                if (err) {
-                                                    setImageHint(err)
-                                                    e.target.value = ''
-                                                    return
-                                                }
-                                                setMainImage(f)
-                                                if (f) setCropTarget({ slot: 'main', file: f })
-                                                e.target.value = ''
-                                            }}
-                                            className="hidden"
-                                        />
-                                    </label>
-                                )}
-                            </div>
-                        </div>
-
-                        {/* Gallery */}
-                        <div>
-                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2 block">Galerie ({gallery.filter(Boolean).length}/5 images)</label>
-                            <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
-                                {gallery.map((file, i) => (
-                                    <div key={i} className="aspect-[4/5] rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 flex items-center justify-center relative bg-slate-50 dark:bg-slate-800 overflow-hidden">
-                                        {file ? (
-                                            <>
-                                                <FilePreview file={file} className="w-full h-full object-cover" alt={`gallery-${i}`} />
-                                                <button
-                                                    type="button"
-                                                    onClick={() => { const n = [...gallery]; n[i] = null; setGallery(n) }}
-                                                    className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-[10px]"
-                                                >
-                                                    <X size={10} />
-                                                </button>
-                                                <div className="absolute bottom-1 inset-x-1 flex justify-center gap-1">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setCropTarget({ slot: i, file })}
-                                                        className="w-7 h-7 bg-orange-500 text-white rounded-lg flex items-center justify-center hover:bg-orange-600 cursor-pointer"
-                                                        aria-label="Recadrer"
-                                                        title="Recadrer"
-                                                    >
-                                                        <Crop size={12} />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => { setStudioFile(file); setStudioSlot(i); setStudioOpen(true) }}
-                                                        className="w-7 h-7 bg-black/70 text-white rounded-lg flex items-center justify-center hover:bg-black/90 cursor-pointer"
-                                                        aria-label="Studio photo"
-                                                        title="Studio photo"
-                                                    >
-                                                        <Camera size={12} />
-                                                    </button>
-                                                </div>
-                                            </>
-                                        ) : (
-                                            <label className="flex flex-col items-center gap-1 cursor-pointer">
-                                                <span className="text-xl text-slate-300">+</span>
-                                                <input
-                                                    type="file"
-                                                    accept="image/*"
-                                                    disabled={loading}
-                                                    onChange={(e) => {
-                                                        const f = e.target.files?.[0] || null
-                                                        const err = validateImageFile(f)
-                                                        if (err) {
-                                                            setImageHint(err)
-                                                            e.target.value = ''
-                                                            return
-                                                        }
-                                                        const n = [...gallery]
-                                                        n[i] = f
-                                                        setGallery(n)
-                                                    }}
-                                                    className="hidden"
-                                                />
-                                            </label>
-                                        )}
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-                )}
-            </div>
-
-            {/* ===== NAVIGATION BUTTONS ===== */}
-            <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4">
-                {step > 1 ? (
+                    )}
                     <button
                         type="button"
-                        onClick={goBack}
-                        disabled={loading}
-                        className="flex items-center gap-2 px-6 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-500 font-black uppercase text-xs hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50 disabled:pointer-events-none"
+                        onClick={handleSubmit}
+                        disabled={loading || !publishReadiness.ok}
+                        className="w-full min-h-[56px] flex items-center justify-center gap-2 px-8 py-4 rounded-2xl bg-green-600 text-white font-black text-base hover:bg-green-700 transition-colors shadow-lg shadow-green-600/20 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                     >
-                        <ChevronLeft size={16} /> Retour
+                        {loading ? <Loader2 size={18} className="animate-spin shrink-0" /> : <Check size={18} />}
+                        {loading ? (publishLabel || 'Publication…') : 'Publier le produit'}
                     </button>
-                ) : <div />}
-
-                {step < 5 ? (
-                    <button
-                        type="button"
-                        onClick={goNext}
-                        disabled={loading}
-                        className="flex items-center gap-2 px-8 py-3 rounded-2xl bg-orange-500 text-white font-black uppercase text-xs hover:bg-orange-600 transition-all shadow-lg shadow-orange-500/20 disabled:opacity-50 disabled:pointer-events-none"
-                    >
-                        Suivant <ChevronRight size={16} />
-                    </button>
-                ) : (
-                    <div className="flex flex-col items-end gap-2 w-full max-w-md ml-auto">
-                        {loading && (
-                            <div className="w-full space-y-1.5">
-                                <div className="flex justify-between text-[10px] font-black uppercase text-slate-500 dark:text-slate-400">
-                                    <span>{publishLabel || 'Publication…'}</span>
-                                    <span>{publishProgress}%</span>
-                                </div>
-                                <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                                    <div
-                                        className="h-full bg-green-500 rounded-full transition-[width] duration-300 ease-out"
-                                        style={{ width: `${Math.max(publishProgress, 3)}%` }}
-                                    />
-                                </div>
-                            </div>
-                        )}
-                        <button
-                            type="button"
-                            onClick={handleSubmit}
-                            disabled={loading || !publishReadiness.ok}
-                            className="flex items-center gap-2 px-8 py-3 rounded-2xl bg-green-600 text-white font-black uppercase text-xs hover:bg-green-700 transition-all shadow-lg shadow-green-600/20 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                            {loading ? <Loader2 size={16} className="animate-spin shrink-0" /> : <Check size={16} />}
-                            {loading ? (publishLabel || 'Publication…') : 'Publier le produit'}
-                        </button>
-                    </div>
-                )}
+                </section>
             </div>
         </div>
 

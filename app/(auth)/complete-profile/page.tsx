@@ -68,8 +68,8 @@ function CompleteProfileContent() {
     const [showCountryPicker, setShowCountryPicker] = useState(false)
     // Lu via le routeur (et non window.location) : après une navigation interne depuis « Devenir vendeur »,
     // l'adresse du navigateur n'est pas encore à jour au premier rendu → le client était renvoyé vers son espace.
-    const isVendorPath = searchParams.get('role') === 'vendor'
-    const [role, setRole] = useState<'buyer' | 'vendor'>(isVendorPath ? 'vendor' : 'buyer')
+    const vendorQuery = searchParams.get('role') === 'vendor'
+    const [role, setRole] = useState<'buyer' | 'vendor'>(vendorQuery ? 'vendor' : 'buyer')
     const [shopName, setShopName] = useState('')
     const [city, setCity] = useState('')
     /** CGU générales — toujours requises */
@@ -106,6 +106,11 @@ function CompleteProfileContent() {
     const router = useRouter()
     const { user: authUser, loading: authLoading, supabase } = useAuth()
     const processedRef = useRef(false)
+    /** Parcours boutique : lien « Devenir vendeur » OU choix « Vendre » fait à l'inscription (retenu avec le compte) */
+    const isVendorPath = vendorQuery || authUser?.user_metadata?.signup_intent === 'vendor'
+    useEffect(() => {
+        if (isVendorPath) setRole('vendor')
+    }, [isVendorPath])
 
     // Gérer les tokens dans le hash URL (venant du callback)
     useEffect(() => {
@@ -860,14 +865,35 @@ function CompleteProfileContent() {
                 {/* HEADER */}
                 <div className="bg-gradient-to-r from-green-600 to-blue-600 px-6 py-8 text-center">
                     <div className="w-16 h-16 bg-white rounded-full mx-auto mb-3 flex items-center justify-center shadow-lg">
-                        <span className="text-3xl">{isVendorPath ? '🏪' : '🎉'}</span>
+                        <span className="text-3xl">{role === 'vendor' ? '🏪' : '🎉'}</span>
                     </div>
                     <h1 className="text-2xl font-bold text-white mb-1">
-                        {isVendorPath ? 'Créer votre boutique' : 'Bienvenue sur Mayombe Market !'}
+                        {role === 'vendor' ? 'Créer votre boutique' : 'Bienvenue sur Mayombe Market !'}
                     </h1>
                     <p className="text-green-100 text-sm">
-                        {isVendorPath ? 'Complétez votre profil vendeur' : 'Complétez votre profil pour continuer'}
+                        {role === 'vendor' ? 'Complétez votre profil vendeur' : 'Complétez votre profil pour continuer'}
                     </p>
+                </div>
+
+                {/* Changer d'avis : acheter ↔ vendre (un clic, sans repartir de zéro) */}
+                <div className="px-5 pt-4 -mb-2 text-center">
+                    {role === 'buyer' ? (
+                        <button
+                            type="button"
+                            onClick={() => setRole('vendor')}
+                            className="text-sm text-slate-600 dark:text-slate-300 bg-transparent border-none cursor-pointer p-2"
+                        >
+                            Vous voulez vendre ? <span className="font-bold text-blue-700 dark:text-blue-400 underline">Ouvrir une boutique</span>
+                        </button>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={() => { setRole('buyer'); setShopName(''); setAcceptVendorTerms(false); setAcceptGeneralTerms(false) }}
+                            className="text-sm text-slate-600 dark:text-slate-300 bg-transparent border-none cursor-pointer p-2"
+                        >
+                            Vous voulez seulement acheter ? <span className="font-bold text-green-700 dark:text-green-400 underline">Créer un compte client</span>
+                        </button>
+                    )}
                 </div>
 
                 {/* FORMULAIRE */}

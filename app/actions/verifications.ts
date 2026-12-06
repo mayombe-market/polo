@@ -18,6 +18,7 @@ import {
 import { getBrevoDeliveryState, isBrevoConfigured, sendBrevoEmail, type BrevoDeliveryState } from '@/lib/brevo'
 import { SITE, button, layout } from '@/lib/vendorLifecycleEmails'
 import { escapeHtml } from '@/lib/escapeHtml'
+import { effectiveVendorType } from '@/lib/featureFlags'
 import { VendorVerificationSubmitSchema } from '@/lib/vendorVerificationSchema'
 import {
     sendVendorApprovedEmail,
@@ -173,7 +174,7 @@ export async function submitVerification(input: {
 
     const vendorName  = vendorProfile ? `${vendorProfile.first_name ?? ''} ${vendorProfile.last_name ?? ''}`.trim() : 'Vendeur'
     const shopName    = vendorProfile?.shop_name ?? vendorProfile?.store_name ?? 'Sans nom'
-    const vendorType  = vendorProfile?.vendor_type ?? 'marketplace'
+    const vendorType  = effectiveVendorType(vendorProfile?.vendor_type) ?? 'marketplace'
     const vendorCity  = vendorProfile?.city ?? 'Non précisée'
 
     // Notifier les admins (notification in-app + email)
@@ -447,7 +448,7 @@ export async function adminApproveVerification(verificationId: string) {
         if (vp?.email) {
             const vName    = vp.first_name ?? 'Vendeur'
             const vShop    = vp.shop_name ?? vp.store_name ?? 'Votre boutique'
-            const vType    = vp.vendor_type ?? 'marketplace'
+            const vType    = effectiveVendorType(vp.vendor_type) ?? 'marketplace'
             // after() : l'e-mail part même une fois la réponse renvoyée à l'admin
             after(() => sendVendorApprovedEmail(vp.email, vName, vShop, vType).catch(() => {}))
         }

@@ -53,3 +53,28 @@ export type FeatureFlag = keyof typeof FEATURES
 export function isEnabled(flag: FeatureFlag): boolean {
     return FEATURES[flag]
 }
+
+/** Types de vendeur liés à un module spécialisé (désactivable ci-dessus). */
+const SPECIALIZED_VENDOR_TYPES = ['restaurant', 'patisserie', 'hotel', 'immobilier'] as const
+type SpecializedVendorType = typeof SPECIALIZED_VENDOR_TYPES[number]
+
+function isSpecialized(v: string): v is SpecializedVendorType {
+    return (SPECIALIZED_VENDOR_TYPES as readonly string[]).includes(v)
+}
+
+/**
+ * Type de vendeur réellement utilisé par le site : un ancien compte « pâtisserie »,
+ * « restaurant », etc. est traité comme un vendeur normal (marketplace) tant que son
+ * module est désactivé. La valeur enregistrée en base n'est pas modifiée.
+ */
+export function effectiveVendorType(vendorType: string | null | undefined): string | null {
+    if (!vendorType) return vendorType ?? null
+    return isSpecialized(vendorType) && !FEATURES[vendorType] ? 'marketplace' : vendorType
+}
+
+/** Pages vendeur (catégories autorisées) sans les modules désactivés. */
+export function effectiveVendorPages(pages: string[] | null | undefined): string[] | null {
+    if (!Array.isArray(pages)) return pages ?? null
+    const kept = pages.filter(p => !isSpecialized(p) || FEATURES[p])
+    return kept.length ? kept : ['marketplace']
+}

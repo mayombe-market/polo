@@ -41,6 +41,62 @@ function contentTypeForFile(file: File, ext: string): string {
     return 'image/jpeg'
 }
 
+// ── Envoi direct au stockage (avec % de progression) ───────────────────────
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
+const SUPABASE_ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+/** Par photo (déjà allégée à ~500 Ko) : large pour les réseaux mobiles lents. */
+const UPLOAD_TIMEOUT_MS = 90_000
+
+function withTimeout<T>(p: Promise<T>, ms: number, msg: string): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+        const t = setTimeout(() => reject(new Error(msg)), ms)
+        p.then(v => { clearTimeout(t); resolve(v) }, e => { clearTimeout(t); reject(e) })
+    })
+}
+
+/** Envoi XHR (progression réelle, délai max) — évite les blocages du client Supabase sur mobile. */
+function uploadToStorage(file: File, path: string, contentType: string, token: string, onProgress: (fraction: number) => void): Promise<void> {
+    return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest()
+        xhr.open('POST', `${SUPABASE_URL}/storage/v1/object/${BUCKET}/${path}`)
+        xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+        xhr.setRequestHeader('apikey', SUPABASE_ANON)
+        xhr.setRequestHeader('x-upsert', 'true')
+        xhr.timeout = UPLOAD_TIMEOUT_MS
+        xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total) }
+        xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) { onProgress(1); resolve(); return }
+            const body = xhr.responseText || ''
+            reject(new Error(/bucket not found/i.test(body)
+                ? 'Bucket Storage « vendor-verifications » manquant en production. Contactez l\'administrateur.'
+                : `Erreur d'envoi (${xhr.status}). Réessayez.`))
+        }
+        xhr.onerror = () => reject(new Error('NETWORK'))
+        xhr.ontimeout = () => reject(new Error('UPLOAD_TIMEOUT'))
+        // Même format que la bibliothèque Supabase (formulaire), avec le bon type d'image
+        const body = new FormData()
+        body.append('cacheControl', '3600')
+        body.append('', file.slice(0, file.size, contentType), file.name)
+        xhr.send(body)
+    })
+}
+
+/** Lien sécurisé (90 jours) pour l'admin. */
+async function signStorageUrl(path: string, token: string): Promise<string> {
+    const res = await withTimeout(fetch(`${SUPABASE_URL}/storage/v1/object/sign/${BUCKET}/${path}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expiresIn: 60 * 60 * 24 * 90 }),
+    }), 30_000, 'SIGN_TIMEOUT')
+    const json = await res.json().catch(() => null) as { signedURL?: string } | null
+    if (!res.ok || !json?.signedURL) throw new Error('SIGN_FAILED')
+    return `${SUPABASE_URL}/storage/v1${encodeURI(json.signedURL)}`
+}
+
+function formatKb(bytes: number): string {
+    return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} Mo` : `${Math.max(1, Math.round(bytes / 1024))} Ko`
+}
+
 // ── Tooltip "?" ────────────────────────────────────────────────────────────
 function InfoTooltip({ why, howUsed }: { why: string; howUsed: string }) {
     const [open, setOpen] = useState(false)
@@ -181,6 +237,9 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
     const [gpsConfirmOpen, setGpsConfirmOpen] = useState(false)
     const [submitting, setSubmitting]       = useState(false)
     const [uploadProgress, setUploadProgress] = useState('')
+    /** Compression lancée dès le choix de la photo (prête au moment d'envoyer) */
+    const prepRef = useRef<{ front?: Promise<File>; back?: Promise<File> }>({})
+    const [prepInfo, setPrepInfo] = useState<{ front?: string; back?: string }>({})
 
     const currentIdOption = ID_OPTIONS.find(o => o.id === idType)!
     const isEntreprise = vendorProfileType === 'entreprise'
@@ -193,11 +252,23 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
         return file
     }
 
+    /** Allège la photo tout de suite, en arrière-plan, pendant que le vendeur remplit le reste. */
+    const preparePhoto = (side: 'front' | 'back', file: File) => {
+        setPrepInfo(prev => ({ ...prev, [side]: 'Allègement de la photo…' }))
+        const job = compressDocumentPhoto(file).catch(() => file)
+        prepRef.current[side] = job
+        void job.then(f => {
+            if (prepRef.current[side] !== job) return
+            setPrepInfo(prev => ({ ...prev, [side]: `Photo prête (${formatKb(f.size)})` }))
+        })
+    }
+
     const handleFrontSelect = (file: File) => {
         const valid = validateAndSetPhoto(file)
         if (!valid) return
         setIdPhoto(valid)
         setIdPhotoPreview(URL.createObjectURL(valid))
+        preparePhoto('front', valid)
     }
 
     const handleBackSelect = (file: File) => {
@@ -205,70 +276,47 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
         if (!valid) return
         setIdPhotoBack(valid)
         setIdPhotoBackPreview(URL.createObjectURL(valid))
+        preparePhoto('back', valid)
     }
 
-    const uploadImage = async (rawFile: File, basePath: string, label: string): Promise<string | null> => {
-        setUploadProgress(`Préparation ${label}…`)
-        const file = await compressDocumentPhoto(rawFile)
-        if (file.size > 8 * 1024 * 1024) {
-            toast.error('Photo trop lourde même après compression. Reprenez-la en photo normale (pas en mode « haute résolution »).')
-            setUploadProgress('')
+    /** Jeton de session (avec délai max : le client Supabase peut rester bloqué sur mobile). */
+    const getAccessToken = async (): Promise<string | null> => {
+        try {
+            const { data } = await withTimeout(supabase.auth.getSession(), 15_000, 'SESSION_TIMEOUT')
+            return data.session?.access_token ?? null
+        } catch {
             return null
+        }
+    }
+
+    /**
+     * Envoie une photo (déjà allégée) et renvoie son lien sécurisé.
+     * Une nouvelle tentative automatique en cas de coupure réseau.
+     */
+    const uploadDocument = async (file: File, basePath: string, token: string, onProgress: (f: number) => void): Promise<string> => {
+        if (file.size > 8 * 1024 * 1024) {
+            throw new Error('Photo trop lourde même après allègement. Reprenez-la en photo normale (pas en mode « haute résolution »).')
         }
         const ext = extFromFile(file)
         const path = `${basePath}.${ext}`
         const contentType = contentTypeForFile(file, ext)
-
-        setUploadProgress(`Envoi ${label}…`)
-
-        // Timeout 45 s via Promise.race — évite le blocage définitif sur réseau lent.
-        // La Supabase SDK ne supporte pas AbortController nativement dans tous les cas,
-        // donc on utilise une course de promesses pour garantir la sortie.
-        const TIMEOUT_MS = 45_000
-        const timeoutPromise = new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error('UPLOAD_TIMEOUT')), TIMEOUT_MS)
-        )
-
-        let uploadError: string | null = null
-        try {
-            const uploadPromise = supabase.storage
-                .from(BUCKET)
-                .upload(path, file, { contentType, upsert: true })
-
-            const { error } = await Promise.race([uploadPromise, timeoutPromise])
-            if (error) {
-                uploadError = error.message.includes('Bucket not found')
-                    ? 'Bucket Storage « vendor-verifications » manquant en production. Contactez l\'administrateur.'
-                    : `Erreur d'envoi : ${error.message}`
+        let lastErr: unknown = null
+        for (let attempt = 1; attempt <= 2; attempt++) {
+            try {
+                onProgress(0)
+                await uploadToStorage(file, path, contentType, token, onProgress)
+                return await signStorageUrl(path, token)
+            } catch (e) {
+                lastErr = e
+                const m = String((e as Error)?.message || '')
+                if (!['NETWORK', 'UPLOAD_TIMEOUT', 'SIGN_TIMEOUT'].includes(m)) break
             }
-        } catch (err: any) {
-            if (err?.message === 'UPLOAD_TIMEOUT') {
-                uploadError = 'Délai dépassé (45 s — réseau lent). Réessayez avec une connexion Wi-Fi ou une image plus légère.'
-            } else {
-                uploadError = err?.message || 'Erreur réseau lors de l\'envoi de la photo.'
-            }
-        } finally {
-            setUploadProgress('')
         }
-
-        if (uploadError) {
-            toast.error(uploadError)
-            return null
-        }
-
-        setUploadProgress('Sécurisation de l\'URL…')
-        try {
-            const { data: signedData, error: signError } = await supabase.storage
-                .from(BUCKET)
-                .createSignedUrl(path, 60 * 60 * 24 * 90)
-            if (signError || !signedData?.signedUrl) {
-                toast.error('Impossible de sécuriser la photo. Réessayez.')
-                return null
-            }
-            return signedData.signedUrl
-        } finally {
-            setUploadProgress('')
-        }
+        const m = String((lastErr as Error)?.message || '')
+        if (m === 'UPLOAD_TIMEOUT' || m === 'SIGN_TIMEOUT') throw new Error('Délai dépassé : le réseau est très lent. Réessayez, si possible en Wi-Fi.')
+        if (m === 'NETWORK') throw new Error('Connexion perdue pendant l’envoi. Vérifiez votre réseau et réessayez.')
+        if (m === 'SIGN_FAILED') throw new Error('Impossible de sécuriser la photo. Réessayez.')
+        throw lastErr instanceof Error ? lastErr : new Error('Erreur d’envoi. Réessayez.')
     }
 
     const captureGps = () => {
@@ -303,18 +351,43 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
         if (isEntreprise && !niuNumber.trim()) { toast.error('Le NIU est obligatoire pour une entreprise'); return }
 
         setSubmitting(true)
-        setUploadProgress('Préparation…')
+        setUploadProgress('Préparation des photos…')
         try {
-            const timestamp = Date.now()
-            const idPhotoUrl = await uploadImage(idPhoto, `verifications/${user.id}/${timestamp}-id-front`, 'photo recto')
-            if (!idPhotoUrl) return
+            const token = await getAccessToken()
+            if (!token) { toast.error('Session expirée. Reconnectez-vous puis réessayez.'); return }
 
-            let idPhotoBackUrl: string | undefined
-            if (idPhotoBack) {
-                const url = await uploadImage(idPhotoBack, `verifications/${user.id}/${timestamp}-id-back`, 'photo verso')
-                if (!url) return
-                idPhotoBackUrl = url
+            // Photos allégées (souvent déjà prêtes : la compression a démarré au choix de la photo)
+            const frontFile = await (prepRef.current.front ?? compressDocumentPhoto(idPhoto).catch(() => idPhoto))
+            const backFile = idPhotoBack
+                ? await (prepRef.current.back ?? compressDocumentPhoto(idPhotoBack).catch(() => idPhotoBack))
+                : null
+
+            // Recto et verso envoyés EN MÊME TEMPS, avec un pourcentage global
+            const timestamp = Date.now()
+            const total = frontFile.size + (backFile?.size ?? 0)
+            const done = { front: 0, back: 0 }
+            const report = () => {
+                const pct = Math.min(99, Math.round(((done.front * frontFile.size) + (done.back * (backFile?.size ?? 0))) / Math.max(total, 1) * 100))
+                setUploadProgress(`Envoi des photos… ${pct} %`)
             }
+            report()
+
+            let idPhotoUrl: string
+            let idPhotoBackUrl: string | undefined
+            try {
+                const [frontUrl, backUrl] = await Promise.all([
+                    uploadDocument(frontFile, `verifications/${user.id}/${timestamp}-id-front`, token, f => { done.front = f; report() }),
+                    backFile
+                        ? uploadDocument(backFile, `verifications/${user.id}/${timestamp}-id-back`, token, f => { done.back = f; report() })
+                        : Promise.resolve(undefined),
+                ])
+                idPhotoUrl = frontUrl
+                idPhotoBackUrl = backUrl
+            } catch (e) {
+                toast.error(String((e as Error)?.message || 'Erreur d’envoi. Réessayez.'))
+                return
+            }
+
             setUploadProgress('Envoi de la demande…')
 
             const result = await submitVerification({
@@ -569,7 +642,7 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
                             <button
                                 key={opt.id}
                                 type="button"
-                                onClick={() => { setIdType(opt.id); setIdPhotoBack(null); setIdPhotoBackPreview(null) }}
+                                onClick={() => { setIdType(opt.id); setIdPhotoBack(null); setIdPhotoBackPreview(null); prepRef.current.back = undefined; setPrepInfo(prev => ({ ...prev, back: undefined })) }}
                                 className={`flex-1 py-2.5 px-2 rounded-xl border-2 transition-all text-left ${
                                     idType === opt.id
                                         ? 'border-orange-400 bg-orange-50 dark:bg-orange-900/10'
@@ -598,6 +671,9 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
                         }
                         onSelect={handleFrontSelect}
                     />
+                    {prepInfo.front && (
+                        <p className="mt-1.5 text-[11px] font-bold text-green-700 dark:text-green-400">{prepInfo.front}</p>
+                    )}
 
                     {/* Verso (CNI et permis seulement) */}
                     {currentIdOption.hasVerso && (
@@ -615,6 +691,9 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
                                 }
                                 onSelect={handleBackSelect}
                             />
+                            {prepInfo.back && (
+                                <p className="mt-1.5 text-[11px] font-bold text-green-700 dark:text-green-400">{prepInfo.back}</p>
+                            )}
                         </div>
                     )}
 
@@ -773,7 +852,7 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
                 </button>
                 {submitting && (
                     <p className="text-[9px] text-slate-400 text-center mt-1">
-                        Ne fermez pas cette page. Sur réseau mobile, l'envoi peut prendre jusqu'à 45 secondes.
+                        Ne fermez pas cette page. Les deux photos partent en même temps.
                     </p>
                 )}
 

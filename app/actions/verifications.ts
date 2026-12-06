@@ -1,5 +1,7 @@
 'use server'
 
+import { after } from 'next/server'
+
 import { assertAdminCanActOnVendorCity } from '@/lib/adminZoneServer'
 import { createServerClient } from '@supabase/ssr'
 import { createClient } from '@supabase/supabase-js'
@@ -179,42 +181,33 @@ export async function submitVerification(input: {
         .select('id, email')
         .eq('role', 'admin')
 
-    const notifiedEmails = new Set<string>()
-
-    if (admins) {
-        for (const admin of admins) {
-            createNotification(
+    // Notifications admin APRÈS la réponse : le vendeur n'attend pas les e-mails,
+    // et Vercel les laisse bien partir (sinon ils pouvaient être coupés).
+    after(async () => {
+        const jobs: Promise<unknown>[] = []
+        const notifiedEmails = new Set<string>()
+        for (const admin of admins || []) {
+            jobs.push(createNotification(
                 admin.id,
                 'vendor_verification',
                 'Nouvelle demande de vérification',
                 `Un vendeur a soumis une demande de vérification.`,
                 '/admin/verifications'
-            ).catch(() => {})
-
+            ).catch(() => {}))
             if (admin.email) {
                 notifiedEmails.add(admin.email.toLowerCase())
-                sendAdminNewVerificationEmail(
-                    admin.email,
-                    vendorName,
-                    shopName,
-                    vendorType,
-                    vendorCity
-                ).catch((err) => console.error('[verif] email admin:', err))
+                jobs.push(sendAdminNewVerificationEmail(admin.email, vendorName, shopName, vendorType, vendorCity)
+                    .catch((err) => console.error('[verif] email admin:', err)))
             }
         }
-    }
-
-    // Adresse de notification configurable via variable d'environnement
-    const envAdminEmail = process.env.ADMIN_NOTIFICATION_EMAIL
-    if (envAdminEmail && !notifiedEmails.has(envAdminEmail.toLowerCase())) {
-        sendAdminNewVerificationEmail(
-            envAdminEmail,
-            vendorName,
-            shopName,
-            vendorType,
-            vendorCity
-        ).catch((err) => console.error('[verif] email admin (env):', err))
-    }
+        // Adresse de notification configurable via variable d'environnement
+        const envAdminEmail = process.env.ADMIN_NOTIFICATION_EMAIL
+        if (envAdminEmail && !notifiedEmails.has(envAdminEmail.toLowerCase())) {
+            jobs.push(sendAdminNewVerificationEmail(envAdminEmail, vendorName, shopName, vendorType, vendorCity)
+                .catch((err) => console.error('[verif] email admin (env):', err)))
+        }
+        await Promise.allSettled(jobs)
+    })
 
     return { success: true }
 }

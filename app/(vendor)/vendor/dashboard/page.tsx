@@ -38,6 +38,19 @@ export default async function VendorDashboard() {
     const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single()
 
     if (profile?.role !== 'vendor' && profile?.role !== 'admin') redirect('/')
+
+    // Motif du refus : il est enregistré sur la dernière demande (pas sur le profil).
+    if (profile?.verification_status === 'rejected') {
+        const { data: lastVerif } = await supabase
+            .from('vendor_verifications')
+            .select('rejection_reason')
+            .eq('vendor_id', user.id)
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle()
+        profile.rejection_reason = lastVerif?.rejection_reason ?? null
+    }
+
     const { data: products, count } = await supabase
         .from('products')
         .select('*', { count: 'exact' })

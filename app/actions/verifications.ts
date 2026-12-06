@@ -329,13 +329,13 @@ export async function adminApproveVerification(verificationId: string) {
         .single()
 
     if (verification) {
-        createNotification(
+        after(() => createNotification(
             verification.vendor_id,
             'verification_approved',
             'Compte vérifié !',
             'Votre compte vendeur a été vérifié avec succès. Vous pouvez maintenant publier vos produits.',
             '/vendor/dashboard'
-        ).catch(() => {})
+        ).catch(() => {}))
 
         // Récupérer email + infos vendeur pour l'email de bienvenue
         const { data: vp } = await supabase
@@ -348,7 +348,8 @@ export async function adminApproveVerification(verificationId: string) {
             const vName    = vp.first_name ?? 'Vendeur'
             const vShop    = vp.shop_name ?? vp.store_name ?? 'Votre boutique'
             const vType    = vp.vendor_type ?? 'marketplace'
-            sendVendorApprovedEmail(vp.email, vName, vShop, vType).catch(() => {})
+            // after() : l'e-mail part même une fois la réponse renvoyée à l'admin
+            after(() => sendVendorApprovedEmail(vp.email, vName, vShop, vType).catch(() => {}))
         }
     }
 
@@ -398,13 +399,13 @@ export async function adminRejectVerification(verificationId: string, reason: st
         .single()
 
     if (verification) {
-        createNotification(
+        after(() => createNotification(
             verification.vendor_id,
             'verification_rejected',
             'Vérification refusée',
             `Votre demande de vérification a été refusée : ${reason.trim()}. Vous pouvez soumettre une nouvelle demande.`,
             '/vendor/verification'
-        ).catch(() => {})
+        ).catch(() => {}))
 
         // Récupérer email + prénom vendeur pour l'email de refus
         const { data: vp } = await supabase
@@ -414,7 +415,7 @@ export async function adminRejectVerification(verificationId: string, reason: st
             .single()
 
         if (vp?.email) {
-            sendVendorRejectedEmail(vp.email, vp.first_name ?? 'Vendeur', reason.trim()).catch(() => {})
+            after(() => sendVendorRejectedEmail(vp.email, vp.first_name ?? 'Vendeur', reason.trim()).catch(() => {}))
         }
     }
 

@@ -237,6 +237,8 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
     const [gpsConfirmOpen, setGpsConfirmOpen] = useState(false)
     const [submitting, setSubmitting]       = useState(false)
     const [uploadProgress, setUploadProgress] = useState('')
+    /** Envoi réussi : on affiche l'écran « C'est envoyé » (sans attendre le rechargement). */
+    const [justSent, setJustSent]           = useState(false)
     /** Compression lancée dès le choix de la photo (prête au moment d'envoyer) */
     const prepRef = useRef<{ front?: Promise<File>; back?: Promise<File> }>({})
     const [prepInfo, setPrepInfo] = useState<{ front?: string; back?: string }>({})
@@ -404,7 +406,12 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
             })
 
             if (result.error) { toast.error(result.error) }
-            else { toast.success('Demande de vérification envoyée !'); router.refresh() }
+            else {
+                setJustSent(true)
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+                toast.success('Documents envoyés !')
+                router.refresh()
+            }
         } catch {
             toast.error('Une erreur est survenue. Vérifiez votre connexion et réessayez.')
         } finally {
@@ -421,6 +428,32 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
         !address.trim() ||
         (isEntreprise && !rccmNumber.trim()) ||
         (isEntreprise && !niuNumber.trim())
+
+    // ── Écran : envoi réussi (juste après « Envoyer ») ─────────────────────
+    if (justSent && status !== 'verified') {
+        return (
+            <div className="max-w-lg mx-auto px-4 py-16 text-center">
+                <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-green-100 dark:bg-green-900/20 flex items-center justify-center">
+                    <CheckCircle size={40} className="text-green-500" />
+                </div>
+                <h1 className="text-2xl font-black uppercase italic tracking-tighter dark:text-white mb-3">C&apos;est envoyé !</h1>
+                <p className="text-base text-slate-600 dark:text-slate-300 mb-2 leading-relaxed">
+                    Merci, nous avons bien reçu vos documents.
+                </p>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
+                    Un administrateur va les examiner et reviendra vers vous sous <b>24 à 48 heures</b>, par e-mail et par notification. Vous n&apos;avez rien d&apos;autre à faire.
+                </p>
+                <div className="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-4 text-left mb-8 text-sm text-slate-600 dark:text-slate-300 space-y-1.5">
+                    <p className="font-bold text-slate-700 dark:text-white mb-1">En attendant, vous pouvez :</p>
+                    <p>• configurer votre boutique (logo, description, téléphone) ;</p>
+                    <p>• préparer les photos de vos produits.</p>
+                </div>
+                <Link href="/vendor/dashboard" className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-green-500 text-white font-bold text-sm hover:bg-green-600 transition-colors no-underline">
+                    <ArrowLeft size={16} /> Retour à mon espace vendeur
+                </Link>
+            </div>
+        )
+    }
 
     // ── Écran : déjà vérifié ───────────────────────────────────────────────
     if (status === 'verified') {
@@ -445,9 +478,9 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
                 <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-blue-100 dark:bg-blue-900/20 flex items-center justify-center">
                     <Clock size={40} className="text-blue-500" />
                 </div>
-                <h1 className="text-2xl font-black uppercase italic tracking-tighter dark:text-white mb-2">Vérification en cours</h1>
-                <p className="text-sm text-slate-400 mb-2">Notre équipe examine votre dossier. Cela prend généralement 24 à 48 heures.</p>
-                <p className="text-xs text-slate-400 mb-6">Vous recevrez une notification dès que votre compte sera vérifié.</p>
+                <h1 className="text-2xl font-black uppercase italic tracking-tighter dark:text-white mb-2">Documents bien reçus</h1>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mb-2">Un administrateur examine votre dossier. Cela prend généralement 24 à 48 heures.</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">Il reviendra vers vous par e-mail et par notification. Vous n&apos;avez rien d&apos;autre à faire.</p>
 
                 {existingVerification && (
                     <div className="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-5 text-left mb-6">
@@ -535,13 +568,16 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
             </div>
 
             {/* Message de rejet */}
-            {status === 'rejected' && existingVerification?.rejection_reason && (
+            {status === 'rejected' && (
                 <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-800/30 mb-6">
                     <div className="flex items-center gap-2 mb-1">
                         <XCircle size={16} className="text-red-500" />
                         <p className="text-xs font-bold text-red-600 dark:text-red-400">Demande précédente refusée</p>
                     </div>
-                    <p className="text-xs text-red-500">Motif : {existingVerification.rejection_reason}</p>
+                    {existingVerification?.rejection_reason && (
+                        <p className="text-xs text-red-500">Motif : {existingVerification.rejection_reason}</p>
+                    )}
+                    <p className="text-xs text-red-500 mt-1">Corrigez ce point puis renvoyez vos documents ci-dessous : un administrateur les examinera à nouveau.</p>
                 </div>
             )}
 

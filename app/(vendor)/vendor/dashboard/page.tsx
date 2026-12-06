@@ -3,6 +3,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { unstable_noStore as noStore } from 'next/cache'
 import DashboardClient from '@/app/components/DashboardClient'
+import { effectiveVendorType, effectiveVendorPages } from '@/lib/featureFlags'
 import { NETWORK_TIMEOUT_MS } from '@/lib/networkTimeouts'
 
 export const dynamic = 'force-dynamic'
@@ -38,6 +39,12 @@ export default async function VendorDashboard() {
     const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single()
 
     if (profile?.role !== 'vendor' && profile?.role !== 'admin') redirect('/')
+
+    // Module désactivé (ex. pâtisserie) : le vendeur a l'espace et les catégories normales.
+    if (profile) {
+        profile.vendor_type = effectiveVendorType(profile.vendor_type)
+        profile.vendor_pages = effectiveVendorPages(profile.vendor_pages)
+    }
 
     // La dernière demande de vérification fait foi : le statut du profil peut rester
     // « unverified » alors qu'une demande est en attente, et le motif d'un refus

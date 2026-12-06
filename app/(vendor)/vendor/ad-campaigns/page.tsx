@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
+import { effectiveVendorType } from '@/lib/featureFlags'
 import { redirect } from 'next/navigation'
 import { listMyVendorAdCampaigns } from '@/app/actions/vendorAdCampaigns'
 import VendorAdCampaignsClient from './VendorAdCampaignsClient'
@@ -54,7 +55,7 @@ export default async function VendorAdCampaignsPage() {
     return (
         <VendorAdCampaignsClient
             initialCampaigns={campaigns}
-            vendorType={profile?.vendor_type ?? null}
+            vendorType={effectiveVendorType(profile?.vendor_type)}
             vendorId={user.id}
             products={(myProducts || []).map(p => ({
                 id: p.id as string,

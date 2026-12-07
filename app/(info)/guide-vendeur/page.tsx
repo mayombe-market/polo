@@ -20,13 +20,13 @@ const SECTIONS = [
     title: "S'inscrire et se vérifier",
     subtitle: "Créez votre compte vendeur en quelques minutes",
     steps: [
-      { icon: Phone, text: "Téléchargez le site sur votre téléphone et cliquez sur « Connexion »" },
-      { icon: UserCircle, text: "Créez votre compte puis allez dans Paramètres → choisissez le rôle « Vendeur »" },
-      { icon: FileText, text: "Soumettez vos documents : RCCM, NIU, et photo de votre CNI/Passeport" },
+      { icon: Phone, text: "Sur mayombe-market.com, touchez « Devenir vendeur » puis « Créer ma boutique gratuitement »" },
+      { icon: UserCircle, text: "Choisissez « Vendre », entrez votre e-mail et un mot de passe, puis le code à 6 chiffres reçu par e-mail. Remplissez ensuite prénom, téléphone, ville et nom de votre boutique" },
+      { icon: FileText, text: "Dans votre espace vendeur → « Vérification » : photo du recto et du verso de votre pièce d'identité, votre nom complet et votre adresse (RCCM en plus si vous êtes une entreprise)" },
       { icon: ShieldCheck, text: "Notre équipe vérifie votre dossier sous 24–48h — vous recevez une notification de validation" },
     ],
     illustration: <RegistrationIllustration />,
-    tip: "Gardez une photo claire de votre CNI sur votre téléphone pour aller plus vite.",
+    tip: "Une photo normale du téléphone suffit : elle est allégée automatiquement. Le guide pas à pas est dans votre espace vendeur → « Plus » → « Guide ».",
   },
   {
     id: "produits",
@@ -75,8 +75,8 @@ const SECTIONS = [
     steps: [
       { icon: PackagePlus, text: "Préparez le colis soigneusement — emballez bien pour éviter les dommages" },
       { icon: MapPin, text: "Dès que vous confirmez avoir reçu le paiement, la commande est validée et vous organisez la livraison" },
-      { icon: Truck, text: "Le livreur vient chercher le colis chez vous à l'adresse de votre boutique" },
-      { icon: CheckCircle, text: "Une fois livré, vous pouvez marquer la commande comme « Expédiée » dans le dashboard" },
+      { icon: Truck, text: "Vous livrez le client vous-même, ou il vient chercher sa commande, selon ce que vous avez choisi dans « Ma livraison »" },
+      { icon: CheckCircle, text: "Quand le colis part, touchez « Colis prêt » sur la commande, dans l'onglet « Commandes »" },
     ],
     illustration: <ShippingIllustration />,
     tip: "Soyez disponible aux heures indiquées et ayez toujours votre téléphone à portée.",
@@ -129,10 +129,10 @@ function RegistrationIllustration() {
         {/* Docs */}
         <rect x="22" y="96" width="76" height="18" rx="5" fill="#1e3a5f" />
         <rect x="26" y="101" width="12" height="8" rx="2" fill="#3B82F6" />
-        <text x="42" y="109" fill="#93c5fd" fontSize="7">RCCM ✓</text>
+        <text x="42" y="109" fill="#93c5fd" fontSize="7">Recto ✓</text>
         <rect x="22" y="118" width="76" height="18" rx="5" fill="#1e3a5f" />
         <rect x="26" y="123" width="12" height="8" rx="2" fill="#3B82F6" />
-        <text x="42" y="131" fill="#93c5fd" fontSize="7">CNI / NIU ✓</text>
+        <text x="42" y="131" fill="#93c5fd" fontSize="7">Verso ✓</text>
         {/* Badge validé */}
         <rect x="30" y="144" width="60" height="16" rx="8" fill="#22c55e" />
         <text x="60" y="155" textAnchor="middle" fill="white" fontSize="7" fontWeight="bold">VALIDÉ ✓</text>

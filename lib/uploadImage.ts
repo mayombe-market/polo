@@ -4,7 +4,10 @@ type Signature = { cloudName: string; apiKey: string; timestamp: number; signatu
 
 /** Aucun octet envoyé pendant ce délai → connexion considérée bloquée (pas de durée max tant que ça avance). */
 export const UPLOAD_STALL_TIMEOUT_MS = 30_000
-const COMPRESS_TIMEOUT_MS = 20_000
+/** Un téléphone d'entrée de gamme peut mettre 20 à 40 s pour alléger une photo de 12 Mo. */
+const COMPRESS_TIMEOUT_MS = 60_000
+/** Limite du service photo (Cloudinary) : au-delà, l'envoi serait refusé après un long transfert. */
+const MAX_SEND_BYTES = 10 * 1024 * 1024
 const SIGNATURE_REUSE_MS = 30 * 60_000
 const MAX_ATTEMPTS = 2
 
@@ -110,6 +113,13 @@ export async function uploadImage(file: File, onProgress?: (fraction: number) =>
         throw new UploadError('Ce fichier n’est pas une image.', false)
     }
     const prepared = await compress(file)
+    if (prepared.size > MAX_SEND_BYTES) {
+        const mb = (prepared.size / (1024 * 1024)).toFixed(1).replace('.', ',')
+        throw new UploadError(
+            `Photo trop lourde (${mb} Mo) : ce téléphone n’a pas pu l’alléger. Reprenez-la en qualité normale (pas « haute résolution »), ou faites une capture d’écran de la photo et envoyez la capture.`,
+            false,
+        )
+    }
     let lastError: unknown
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
         try {

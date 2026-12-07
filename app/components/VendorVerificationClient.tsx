@@ -211,7 +211,7 @@ function PhotoUploadZone({
                     <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400">
                         <Upload size={28} className="mb-2" />
                         <p className="text-xs font-bold text-center px-4">{label}</p>
-                        <p className="text-[10px]">JPG, PNG — max 5 Mo</p>
+                        <p className="text-[10px]">Photo du téléphone — allégée automatiquement</p>
                     </div>
                 )}
             </div>

@@ -21,6 +21,14 @@ const QUALITY = 0.6
  * - GIF : inchangé
  */
 export async function compressImageForUpload(file: File): Promise<File> {
+    // Certains téléphones donnent un type vide (ou octet-stream) à une vraie photo :
+    // on lui redonne son type d'après l'extension, sinon elle partirait sans être allégée.
+    if (!file.type || file.type === 'application/octet-stream') {
+        const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
+        const mime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : ['jpg', 'jpeg'].includes(ext) ? 'image/jpeg' : ''
+        if (!mime) return file
+        file = new File([file], file.name, { type: mime, lastModified: file.lastModified })
+    }
     if (!file.type.startsWith('image/')) {
         return file
     }

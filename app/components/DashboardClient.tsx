@@ -28,7 +28,7 @@ import {
     DollarSign, Calendar, Download, AlertTriangle, Shield,
     Bell, Upload, X as XIcon, MessageSquare, MessageCircle, Tag,
     Crown, Sparkles, Megaphone, Star, Send, Camera, Navigation, Pencil, Banknote,
-    MoreHorizontal, Building2, Award, Phone, Printer
+    MoreHorizontal, Building2, Award, Phone, Printer, BookOpen
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatOrderNumber } from '@/lib/formatOrderNumber'
@@ -787,6 +787,14 @@ export default function DashboardClient({ products: initialProducts, profile, us
                             </button>
                         )
                     })}
+                    <Link
+                        href="/vendor/guide"
+                        title={sidebarOpen ? undefined : 'Guide vendeur'}
+                        className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-bold transition-all text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-500/10"
+                    >
+                        <BookOpen size={20} />
+                        {sidebarOpen && <span>Guide vendeur</span>}
+                    </Link>
                 </nav>
 
                 {showVendorPlanCta && (
@@ -855,6 +863,14 @@ export default function DashboardClient({ products: initialProducts, profile, us
                             </button>
                         )
                     })}
+                    <Link
+                        href="/vendor/guide"
+                        onClick={() => setShowMoreMenu(false)}
+                        className="flex flex-col items-center gap-1.5 py-3 rounded-2xl transition-all hover:bg-slate-50 dark:hover:bg-slate-800 text-orange-500"
+                    >
+                        <BookOpen size={20} />
+                        <span className="text-[9px] font-black uppercase">Guide</span>
+                    </Link>
                 </div>
             )}
             {/* 5 items fixes */}
@@ -1638,6 +1654,9 @@ function DashboardHome({ user, profile, orders, followerCount, totalRevenue, tot
                 </h1>
                 <div className="flex items-center gap-3 mt-1">
                     <p className="text-sm text-slate-400 font-bold">Voici un résumé de votre activité.</p>
+                    <Link href="/vendor/guide" className="inline-flex items-center gap-1 text-xs font-black text-orange-500 hover:text-orange-600">
+                        <BookOpen size={14} /> Guide
+                    </Link>
                 </div>
             </div>
 
@@ -3400,7 +3419,8 @@ function SettingsPage({ profile, user, supabase, currentPlan }: { profile: any; 
                 </div>
             </div>
 
-            {/* Commission info */}
+            {/* Commission info — seulement quand les commissions sont actives (sinon le texte serait faux) */}
+            {FEATURES.commissions && (
             <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 p-6">
                 <h3 className="font-black uppercase text-sm dark:text-white mb-4">Commission & tarification</h3>
                 <div className="flex items-start gap-4 p-4 bg-orange-50 dark:bg-orange-900/20 rounded-2xl">
@@ -3416,6 +3436,7 @@ function SettingsPage({ profile, user, supabase, currentPlan }: { profile: any; 
                     </div>
                 </div>
             </div>
+            )}
 
             {/* Paiements Mobile Money (vendeurs uniquement) */}
             {profile?.role === 'vendor' && (

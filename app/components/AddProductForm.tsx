@@ -342,8 +342,11 @@ const RE_LAND_LEGAL_OPTIONS = [
     'Non précisé — à vérifier avec l’annonceur',
 ] as const
 
-/** Max 5 Mo — aligné UI + upload (évite chargements interminables) */
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+/**
+ * Photos de téléphone : souvent 5 à 15 Mo. Elles sont allégées automatiquement à l'envoi (~350 Ko),
+ * donc on n'écarte que les fichiers vraiment énormes.
+ */
+const MAX_IMAGE_BYTES = 50 * 1024 * 1024
 
 /** Safari / iOS : MIME parfois vide ou application/octet-stream malgré une photo valide */
 function looksLikeImageFileByName(file: File): boolean {
@@ -360,7 +363,7 @@ function validateImageFile(file: File | null): string | null {
     }
     if (file.size > MAX_IMAGE_BYTES) {
         const mb = (file.size / (1024 * 1024)).toFixed(1)
-        return `« ${file.name} » fait ${mb} Mo — maximum 5 Mo par image.`
+        return `« ${file.name} » fait ${mb} Mo (maximum 50 Mo). Reprenez la photo avec l'appareil photo, en qualité normale.`
     }
     return null
 }
@@ -1526,7 +1529,7 @@ export default function AddProductForm({
                                     <label className="absolute inset-0 flex flex-col items-center justify-center gap-2 cursor-pointer p-4 text-center hover:bg-orange-50/60 dark:hover:bg-slate-700/40 transition-colors">
                                         <Upload size={32} className="text-orange-500" aria-hidden="true" />
                                         <span className="text-sm font-black text-slate-700 dark:text-slate-200">Ajouter la photo principale</span>
-                                        <span className="text-xs text-slate-500 dark:text-slate-400">Prendre une photo ou choisir dans la galerie · 5 Mo max</span>
+                                        <span className="text-xs text-slate-500 dark:text-slate-400">Prendre une photo ou choisir dans la galerie · allégée automatiquement</span>
                                         <input
                                             type="file"
                                             accept="image/*"

@@ -88,7 +88,7 @@ const SECTIONS = [
     color: "#EAB308",
     bg: "#FEFCE8",
     title: "Recevoir votre argent",
-    subtitle: "Vos fonds sont sécurisés et transférés rapidement",
+    subtitle: "Le client vous paie directement sur votre Mobile Money",
     steps: [
       { icon: ShieldCheck, text: "L'acheteur vous paie directement sur votre numéro MTN MoMo ou Airtel Money" },
       { icon: CheckCircle, text: "Vous vérifiez la réception et cliquez « Paiement reçu » : la commande est confirmée" },
@@ -439,8 +439,8 @@ export default function GuideVendeurPage() {
           </div>
           <div className="space-y-3">
             {[
-              { q: "Combien coûte la vente sur Mayombe Market ?", r: "La vente est gratuite. Mayombe Market prend une petite commission sur chaque vente réussie." },
-              { q: "Quand est-ce que je reçois mon argent ?", r: "Vos fonds sont transférés après confirmation de la livraison, généralement sous 24–48h." },
+              { q: "Combien coûte la vente sur Mayombe Market ?", r: "L'inscription et la vente sont gratuites pendant le lancement : aucune commission n'est prélevée sur vos ventes." },
+              { q: "Quand est-ce que je reçois mon argent ?", r: "Tout de suite : le client vous paie directement sur votre numéro MTN MoMo ou Airtel Money. Vous vérifiez la réception, puis vous touchez « Paiement reçu »." },
               { q: "Que se passe-t-il si le client veut rembourser ?", r: "Notre équipe examine le litige. Si le produit ne correspond pas à la description, un remboursement est effectué." },
               { q: "Puis-je vendre depuis Pointe-Noire ?", r: "Oui ! Mayombe Market opère à Brazzaville et Pointe-Noire. Indiquez votre ville lors de l'inscription." },
             ].map((item, i) => (

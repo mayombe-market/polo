@@ -17,9 +17,18 @@ function LoginContent() {
         if (user) router.replace(next)
     }, [user, router, next])
 
+    // Lien ouvert directement (e-mail, nouvel onglet) : pas de page précédente sur le site.
+    // « Retour » afficherait alors une page blanche → on va vers la page demandée (ou l'accueil).
+    const close = () => {
+        let cameFromSite = false
+        try { cameFromSite = !!document.referrer && new URL(document.referrer).origin === window.location.origin } catch { /* noop */ }
+        if (cameFromSite && window.history.length > 1) router.back()
+        else router.replace(user ? next : '/')
+    }
+
     return (
         <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-4">
-            <AuthModal isOpen={true} onClose={() => router.back()} nextPath={next} />
+            <AuthModal isOpen={true} onClose={close} nextPath={next} />
         </div>
     )
 }

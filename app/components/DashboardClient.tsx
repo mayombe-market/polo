@@ -2386,6 +2386,19 @@ function OrdersPage({
                                         {order.landmark && (
                                             <p className="text-[10px] text-slate-400 mt-0.5">Repère : {order.landmark}</p>
                                         )}
+                                        {/* Position partagée par le client au checkout (« Partager ma position ») */}
+                                        {Number.isFinite(Number(order.delivery_latitude)) && Number.isFinite(Number(order.delivery_longitude))
+                                            && order.delivery_latitude != null && order.delivery_longitude != null && (
+                                            <a
+                                                href={`https://www.google.com/maps?q=${Number(order.delivery_latitude)},${Number(order.delivery_longitude)}`}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="mt-2 mr-2 inline-flex items-center gap-1.5 rounded-xl bg-blue-50 px-3 py-1.5 text-[10px] font-black uppercase text-blue-600 hover:bg-blue-100 dark:bg-blue-900/20 dark:text-blue-300"
+                                            >
+                                                <MapPin size={11} /> Voir sur la carte
+                                                {order.delivery_accuracy ? <span className="font-bold normal-case text-blue-400">(±{Math.round(order.delivery_accuracy)} m)</span> : null}
+                                            </a>
+                                        )}
                                         <CustomerContact phone={order.phone} customerName={order.customer_name} orderLabel={formatOrderNumber(order)} />
                                     </div>
                                     <div className="flex items-center gap-2 flex-wrap">

@@ -690,9 +690,12 @@ export default function DashboardClient({ products: initialProducts, profile, us
     const totalViews = products?.reduce((acc: number, p: any) => acc + (p.views_count || 0), 0) || 0
     const totalOrders = orders.length
     const totalRevenue = useMemo(() =>
+        // Paiement direct : encaissé = Mobile Money confirmé par le vendeur, ou cash encaissé à la livraison
         orders
-            .filter((o: any) => o.payout_status === 'paid')
-            .reduce((acc: number, o: any) => acc + (o.vendor_payout || Math.round((o.total_amount || 0) * 0.9)), 0)
+            .filter((o: any) => o.payment_method === 'cash'
+                ? o.status === 'delivered'
+                : ['confirmed', 'shipped', 'delivered'].includes(o.status))
+            .reduce((acc: number, o: any) => acc + (o.vendor_payout || (FEATURES.commissions ? Math.round((o.total_amount || 0) * 0.9) : (o.total_amount || 0))), 0)
     , [orders])
     const pendingNegotiationsCount = negotiations.filter(n => n.status === 'en_attente').length
 
@@ -2680,26 +2683,35 @@ function StatsPage({ orders, products, followerCount }: { orders: any[]; product
 function WalletPage({ orders, currentVendorId }: { orders: any[]; currentVendorId: string }) {
     const fmt = (n: number) => formatNumber(n)
 
-    const paidOrders = orders.filter(o => o.payout_status === 'paid')
-    const pendingOrders = orders.filter(o => o.status === 'delivered' && o.payout_status === 'pending')
-    const inProgressOrders = orders.filter(o => ['confirmed', 'shipped'].includes(o.status))
+    // Paiement direct : le client paie le vendeur (MTN / Airtel) ou en espèces à la livraison.
+    // « Encaissé » = paiement Mobile Money confirmé par le vendeur, ou cash encaissé à la livraison.
+    const isCash = (o: any) => o.payment_method === 'cash'
+    const isCollected = (o: any) =>
+        isCash(o) ? o.status === 'delivered' : ['confirmed', 'shipped', 'delivered'].includes(o.status)
+    const isCashToCollect = (o: any) => isCash(o) && ['confirmed', 'shipped'].includes(o.status)
+    const isToCheck = (o: any) => o.status === 'pending_payment'
+
+    const collectedOrders = orders.filter(isCollected)
+    const toCheckOrders = orders.filter(isToCheck)
+    const cashOrders = orders.filter(isCashToCollect)
 
     // Quand les commissions sont désactivées, le vendeur reçoit 100% du montant.
     const vendorShare = (o: any) => o.vendor_payout || (FEATURES.commissions ? Math.round((o.total_amount || 0) * 0.9) : (o.total_amount || 0))
-    const totalEarned = paidOrders.reduce((acc, o) => acc + vendorShare(o), 0)
-    const pendingAmount = pendingOrders.reduce((acc, o) => acc + vendorShare(o), 0)
-    const inProgressAmount = inProgressOrders.reduce((acc, o) => acc + vendorShare(o), 0)
+    const totalEarned = collectedOrders.reduce((acc, o) => acc + vendorShare(o), 0)
+    const toCheckAmount = toCheckOrders.reduce((acc, o) => acc + vendorShare(o), 0)
+    const cashAmount = cashOrders.reduce((acc, o) => acc + vendorShare(o), 0)
+    const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`
 
     // Transaction history (all orders sorted by date)
     const allTransactions = [...orders]
-        .filter(o => o.status !== 'pending')
+        .filter(o => !['pending', 'pending_cod'].includes(o.status))
         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
 
     return (
         <div className="p-4 md:p-8 space-y-6">
             <div>
                 <h2 className="text-2xl font-black uppercase italic tracking-tighter dark:text-white">Portefeuille</h2>
-                <p className="text-sm text-slate-400 font-bold mt-1">Suivez vos revenus et paiements</p>
+                <p className="text-sm text-slate-400 font-bold mt-1">Vos clients vous paient directement : suivez ce que vous avez encaissé</p>
             </div>
 
             {/* Balance cards */}
@@ -2708,19 +2720,19 @@ function WalletPage({ orders, currentVendorId }: { orders: any[]; currentVendorI
                     <DollarSign size={24} className="mb-3 opacity-80" />
                     <p className="text-[10px] font-bold uppercase tracking-widest opacity-80">Total encaissé</p>
                     <p className="text-3xl font-black mt-1">{fmt(totalEarned)} <span className="text-sm">F</span></p>
-                    <p className="text-[10px] font-bold opacity-70 mt-1">{paidOrders.length} commande{paidOrders.length !== 1 ? 's' : ''} payée{paidOrders.length !== 1 ? 's' : ''}</p>
+                    <p className="text-[10px] font-bold opacity-70 mt-1">{plural(collectedOrders.length, 'commande payée', 'commandes payées')}</p>
                 </div>
                 <div className="bg-gradient-to-br from-amber-500 to-orange-500 rounded-3xl p-6 text-white">
                     <Clock size={24} className="mb-3 opacity-80" />
-                    <p className="text-[10px] font-bold uppercase tracking-widest opacity-80">En attente (48h)</p>
-                    <p className="text-3xl font-black mt-1">{fmt(pendingAmount)} <span className="text-sm">F</span></p>
-                    <p className="text-[10px] font-bold opacity-70 mt-1">{pendingOrders.length} commande{pendingOrders.length !== 1 ? 's' : ''} livrée{pendingOrders.length !== 1 ? 's' : ''}</p>
+                    <p className="text-[10px] font-bold uppercase tracking-widest opacity-80">Paiements à vérifier</p>
+                    <p className="text-3xl font-black mt-1">{fmt(toCheckAmount)} <span className="text-sm">F</span></p>
+                    <p className="text-[10px] font-bold opacity-70 mt-1">{plural(toCheckOrders.length, 'client attend', 'clients attendent')} votre réponse dans « Commandes »</p>
                 </div>
                 <div className="bg-gradient-to-br from-blue-500 to-indigo-500 rounded-3xl p-6 text-white">
                     <Package size={24} className="mb-3 opacity-80" />
-                    <p className="text-[10px] font-bold uppercase tracking-widest opacity-80">En cours</p>
-                    <p className="text-3xl font-black mt-1">{fmt(inProgressAmount)} <span className="text-sm">F</span></p>
-                    <p className="text-[10px] font-bold opacity-70 mt-1">{inProgressOrders.length} commande{inProgressOrders.length !== 1 ? 's' : ''} en route</p>
+                    <p className="text-[10px] font-bold uppercase tracking-widest opacity-80">Cash à encaisser</p>
+                    <p className="text-3xl font-black mt-1">{fmt(cashAmount)} <span className="text-sm">F</span></p>
+                    <p className="text-[10px] font-bold opacity-70 mt-1">{plural(cashOrders.length, 'commande payée', 'commandes payées')} à la livraison</p>
                 </div>
             </div>
 
@@ -2729,9 +2741,9 @@ function WalletPage({ orders, currentVendorId }: { orders: any[]; currentVendorI
                 <h3 className="font-black uppercase text-sm dark:text-white mb-4">Comment ça marche</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     {[
-                        { step: '1', title: 'Commande confirmée', desc: 'L\'admin confirme le paiement du client', icon: Shield },
-                        { step: '2', title: 'Livraison + 48h', desc: 'Délai de sécurité après la livraison', icon: Clock },
-                        { step: '3', title: 'Fonds libérés', desc: 'Vous recevez votre part du montant', icon: Wallet },
+                        { step: '1', title: 'Le client vous paie', desc: 'Directement sur votre numéro MTN MoMo ou Airtel Money, ou en espèces à la livraison', icon: Wallet },
+                        { step: '2', title: 'Vous vérifiez', desc: 'Regardez le SMS Mobile Money, puis touchez « Paiement reçu » dans « Commandes »', icon: Shield },
+                        { step: '3', title: 'C\'est encaissé', desc: 'L\'argent est déjà sur votre compte : aucun reversement à attendre', icon: Check },
                     ].map((s, i) => {
                         const Icon = s.icon
                         return (
@@ -2758,9 +2770,10 @@ function WalletPage({ orders, currentVendorId }: { orders: any[]; currentVendorI
                 {allTransactions.length > 0 ? (
                     <div className="space-y-2">
                         {allTransactions.map((order: any) => {
-                            const payout = order.vendor_payout || Math.round((order.total_amount || 0) * 0.9)
-                            const isPaid = order.payout_status === 'paid'
-                            const isDelivered = order.status === 'delivered'
+                            const payout = vendorShare(order)
+                            const isPaid = isCollected(order)
+                            const isCancelled = ['rejected', 'cancelled'].includes(order.status)
+                            const isDelivered = !isPaid && !isCancelled
                             return (
                                 <div key={order.id} className="flex items-center gap-4 p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl">
                                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isPaid ? 'bg-green-100 dark:bg-green-900/30' : isDelivered ? 'bg-amber-100 dark:bg-amber-900/30' : 'bg-blue-100 dark:bg-blue-900/30'}`}>
@@ -2775,7 +2788,7 @@ function WalletPage({ orders, currentVendorId }: { orders: any[]; currentVendorI
                                             {isPaid ? '+' : ''}{fmt(payout)} F
                                         </p>
                                         <span className={`text-[8px] font-black uppercase px-2 py-0.5 rounded-full ${isPaid ? 'bg-green-100 text-green-700' : isDelivered ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'}`}>
-                                            {isPaid ? 'Versé' : isDelivered ? 'En attente 48h' : order.status === 'shipped' ? 'En livraison' : 'Confirmée'}
+                                            {isPaid ? 'Encaissé' : isCancelled ? 'Annulée' : isToCheck(order) ? 'À vérifier' : isCashToCollect(order) ? 'Cash à encaisser' : 'En attente'}
                                         </span>
                                     </div>
                                 </div>

@@ -289,7 +289,7 @@ export default function VendorVerificationClient({ user, profile, existingVerifi
     // ── Handlers ───────────────────────────────────────────────────────────
     const validateAndSetPhoto = (file: File): File | null => {
         // Les photos de téléphone font souvent 5 à 12 Mo : elles sont allégées automatiquement à l'envoi
-        if (file.size > 25 * 1024 * 1024) { toast.error('Photo trop lourde (25 Mo max). Reprenez-la avec l\'appareil photo.'); return null }
+        if (file.size > 50 * 1024 * 1024) { toast.error('Photo trop lourde (50 Mo max). Reprenez-la avec l\'appareil photo, en qualité normale.'); return null }
         if (file.type && !file.type.startsWith('image/')) { toast.error('Seules les images sont acceptées'); return null }
         return file
     }

@@ -1,4 +1,4 @@
-import { compressImageForUpload } from '@/lib/compressImageForUpload'
+import { compressImageForUpload, downscaleWithCanvas } from '@/lib/compressImageForUpload'
 
 type Signature = { cloudName: string; apiKey: string; timestamp: number; signature: string; folder: string }
 
@@ -6,6 +6,7 @@ type Signature = { cloudName: string; apiKey: string; timestamp: number; signatu
 export const UPLOAD_STALL_TIMEOUT_MS = 30_000
 /** Un téléphone d'entrée de gamme peut mettre 20 à 40 s pour alléger une photo de 12 Mo. */
 const COMPRESS_TIMEOUT_MS = 60_000
+const COMPRESS_TIMEOUT_BIG_MS = 180_000
 /** Limite du service photo (Cloudinary) : au-delà, l'envoi serait refusé après un long transfert. */
 const MAX_SEND_BYTES = 10 * 1024 * 1024
 const SIGNATURE_REUSE_MS = 30 * 60_000
@@ -37,17 +38,27 @@ function getSignature(): Promise<Signature> {
 }
 
 async function compress(file: File): Promise<File> {
+    // Une grosse photo ne peut pas partir telle quelle (limite 10 Mo / 25 Mpx du service photo) :
+    // on lui laisse plus de temps pour être allégée.
+    const big = file.size > 1.5 * 1024 * 1024
     let timer: ReturnType<typeof setTimeout> | undefined
+    let out = file
     try {
-        return await Promise.race([
+        out = await Promise.race([
             compressImageForUpload(file),
-            new Promise<File>(resolve => { timer = setTimeout(() => resolve(file), COMPRESS_TIMEOUT_MS) }),
+            new Promise<File>(resolve => { timer = setTimeout(() => resolve(file), big ? COMPRESS_TIMEOUT_BIG_MS : COMPRESS_TIMEOUT_MS) }),
         ])
     } catch {
-        return file
+        out = file
     } finally {
         clearTimeout(timer)
     }
+    // Rien n'a été allégé sur une grosse photo (48 Mpx, HEIC, téléphone lent…) → méthode de secours
+    if (big && (out === file || out.size >= file.size)) {
+        const fallback = await downscaleWithCanvas(file, 1280, 0.72)
+        if (fallback && fallback.size < out.size) out = fallback
+    }
+    return out
 }
 
 function sendOnce(file: File, sig: Signature, onProgress?: (fraction: number) => void): Promise<string> {

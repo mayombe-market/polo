@@ -113,10 +113,42 @@ export async function compressDocumentPhoto(file: File): Promise<File> {
             fileType: 'image/jpeg',
             preserveExif: false,
         })
-        if (!blob || blob.size === 0 || blob.size >= file.size) return file
+        if (!blob || blob.size === 0 || blob.size >= file.size) return (await downscaleWithCanvas(file)) ?? file
         const baseName = file.name.replace(/\.[^.]+$/, '') || 'document'
         return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg', lastModified: Date.now() })
     } catch {
-        return file
+        return (await downscaleWithCanvas(file)) ?? file
+    }
+}
+
+/**
+ * Secours quand la compression habituelle échoue ou n'a rien fait (photo 48–50 Mpx, HEIC sur Safari, délai…) :
+ * le navigateur décode la photo lui-même et la redessine en plus petit.
+ * Renvoie null si le navigateur n'y arrive pas (on garde alors le fichier d'origine).
+ */
+export async function downscaleWithCanvas(file: File, maxSide = 1600, quality = 0.75): Promise<File | null> {
+    try {
+        if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') return null
+        const bmp = await createImageBitmap(file)
+        const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height))
+        const w = Math.max(1, Math.round(bmp.width * scale))
+        const h = Math.max(1, Math.round(bmp.height * scale))
+        const canvas = document.createElement('canvas')
+        canvas.width = w
+        canvas.height = h
+        const ctx = canvas.getContext('2d')
+        if (!ctx) { bmp.close?.(); return null }
+        ctx.fillStyle = '#fff'
+        ctx.fillRect(0, 0, w, h)
+        ctx.drawImage(bmp, 0, 0, w, h)
+        bmp.close?.()
+        const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', quality))
+        canvas.width = 0
+        canvas.height = 0
+        if (!blob || blob.size === 0) return null
+        const baseName = file.name.replace(/\.[^.]+$/, '') || 'photo'
+        return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg', lastModified: Date.now() })
+    } catch {
+        return null
     }
 }

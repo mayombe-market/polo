@@ -346,7 +346,7 @@ const RE_LAND_LEGAL_OPTIONS = [
  * Photos de téléphone : souvent 5 à 15 Mo. Elles sont allégées automatiquement à l'envoi (~350 Ko),
  * donc on n'écarte que les fichiers vraiment énormes.
  */
-const MAX_IMAGE_BYTES = 25 * 1024 * 1024
+const MAX_IMAGE_BYTES = 50 * 1024 * 1024
 
 /** Safari / iOS : MIME parfois vide ou application/octet-stream malgré une photo valide */
 function looksLikeImageFileByName(file: File): boolean {
@@ -363,7 +363,7 @@ function validateImageFile(file: File | null): string | null {
     }
     if (file.size > MAX_IMAGE_BYTES) {
         const mb = (file.size / (1024 * 1024)).toFixed(1)
-        return `« ${file.name} » fait ${mb} Mo (maximum 25 Mo). Reprenez la photo avec l'appareil photo, en qualité normale.`
+        return `« ${file.name} » fait ${mb} Mo (maximum 50 Mo). Reprenez la photo avec l'appareil photo, en qualité normale.`
     }
     return null
 }

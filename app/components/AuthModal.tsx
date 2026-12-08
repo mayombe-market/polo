@@ -8,6 +8,8 @@ import ForgotPassword from '@/app/components/ForgotPassword'
 import { Eye, EyeOff, Loader2, Mail, X, AlertCircle, ShoppingBag, Store } from 'lucide-react'
 import { translateAuthErrorMessage } from '@/lib/authErrorMessages'
 import { FEATURES } from '@/lib/featureFlags'
+import { passwordPolicyError } from '@/lib/passwordPolicy'
+import { PasswordPolicyChecklist } from './PasswordPolicyChecklist'
 
 // ═══════════════════════════════════════════════
 // TOAST NOTIFICATION
@@ -93,8 +95,6 @@ function PasswordField({
     isSignup?: boolean
 }) {
     const [show, setShow] = useState(false)
-    const ok = value.length >= 8
-
     return (
         <div>
             <label htmlFor="auth-password" className="text-slate-600 dark:text-slate-400 text-xs font-bold mb-1.5 block">
@@ -108,7 +108,7 @@ function PasswordField({
                     onChange={e => onChange(e.target.value)}
                     onKeyDown={onKeyDown}
                     autoComplete={isSignup ? 'new-password' : 'current-password'}
-                    placeholder={isSignup ? '8 caractères minimum' : '••••••••'}
+                    placeholder={isSignup ? 'Ex. : Mayombe#2026' : '••••••••'}
                     className={INPUT_CLASS + ' pr-12'}
                 />
                 <button
@@ -120,11 +120,7 @@ function PasswordField({
                     {show ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
             </div>
-            {isSignup && value.length > 0 && (
-                <p role="status" aria-live="polite" className={`text-xs mt-1.5 font-medium ${ok ? 'text-green-600 dark:text-green-400' : 'text-slate-500'}`}>
-                    {ok ? '✓ Mot de passe valide' : `Encore ${8 - value.length} caractère${8 - value.length > 1 ? 's' : ''}`}
-                </p>
-            )}
+            {isSignup && <PasswordPolicyChecklist password={value} className="mt-2.5" />}
         </div>
     )
 }
@@ -306,8 +302,14 @@ function AuthModal({ isOpen, onClose, initialMode = 'login', nextPath }: AuthMod
             triggerShake()
             return
         }
-        if (password.length < 8) {
+        if (mode !== 'signup' && password.length < 8) {
             setError('Le mot de passe doit faire au moins 8 caractères')
+            triggerShake()
+            return
+        }
+        const policyError = mode === 'signup' ? passwordPolicyError(password) : null
+        if (policyError) {
+            setError(policyError)
             triggerShake()
             return
         }

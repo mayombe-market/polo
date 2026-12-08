@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
+import { passwordPolicyError } from '@/lib/passwordPolicy'
+import { PasswordPolicyChecklist } from '@/app/components/PasswordPolicyChecklist'
 import { Lock, Mail, Eye, EyeOff, Loader2, ShieldCheck, AlertCircle } from 'lucide-react'
 
 export default function SettingsPage() {
@@ -14,8 +16,9 @@ export default function SettingsPage() {
 
     const handleUpdatePassword = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (newPassword.length < 6) {
-            return setMessage({ type: 'error', text: 'Le mot de passe doit faire au moins 6 caractères.' })
+        const policyError = passwordPolicyError(newPassword)
+        if (policyError) {
+            return setMessage({ type: 'error', text: policyError })
         }
 
         setUpdating(true)
@@ -65,7 +68,8 @@ export default function SettingsPage() {
                                 value={newPassword}
                                 onChange={(e) => setNewPassword(e.target.value)}
                                 className="w-full bg-slate-50 dark:bg-slate-800 p-5 pl-14 pr-14 rounded-[2rem] border-none font-bold focus:ring-2 focus:ring-orange-500 transition-all"
-                                placeholder="Min. 6 caractères"
+                                placeholder="Ex. : Mayombe#2026"
+                                autoComplete="new-password"
                             />
                             <button
                                 type="button"
@@ -75,6 +79,7 @@ export default function SettingsPage() {
                                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                             </button>
                         </div>
+                        <PasswordPolicyChecklist password={newPassword} className="ml-4 mt-3" />
                     </div>
 
                     <button

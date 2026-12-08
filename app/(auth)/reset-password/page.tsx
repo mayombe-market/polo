@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
 import { translateAuthErrorMessage } from '@/lib/authErrorMessages'
 import { PasswordPolicyChecklist } from '@/app/components/PasswordPolicyChecklist'
+import { passwordPolicyError } from '@/lib/passwordPolicy'
 
 // ─── Écran chargement ──────────────────────────────────────────────────────────
 function LoadingScreen({ message }: { message: string }) {
@@ -143,8 +144,9 @@ function ResetPasswordForm() {
         e.preventDefault()
         setErrorMsg('')
 
-        if (password.length < 8) {
-            setErrorMsg('Le mot de passe doit contenir au moins 8 caractères.')
+        const policyError = passwordPolicyError(password)
+        if (policyError) {
+            setErrorMsg(policyError)
             return
         }
         if (password !== confirm) {
@@ -216,7 +218,7 @@ function ResetPasswordForm() {
                                 type={show1 ? 'text' : 'password'}
                                 value={password}
                                 onChange={e => setPassword(e.target.value)}
-                                placeholder="Minimum 8 caractères"
+                                placeholder="Ex. : Mayombe#2026"
                                 className={inputClass}
                                 disabled={saving}
                                 autoComplete="new-password"
@@ -226,7 +228,7 @@ function ResetPasswordForm() {
                                 {show1 ? '🙈' : '👁'}
                             </button>
                         </div>
-                        <PasswordPolicyChecklist password={password} className="mt-2.5" />
+                        <PasswordPolicyChecklist password={password} className="mt-2.5" theme="dark" />
                     </div>
 
                     {/* Confirmation */}

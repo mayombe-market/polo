@@ -17,6 +17,8 @@ import CloudinaryImage from '@/app/components/CloudinaryImage'
 import Link from 'next/link'
 import { useCart } from '@/hooks/userCart'
 import { getSupabaseBrowserClient, withRetry } from '@/lib/supabase-browser'
+import { passwordPolicyError } from '@/lib/passwordPolicy'
+import { PasswordPolicyChecklist } from './PasswordPolicyChecklist'
 import {
     LayoutDashboard, Package, Heart, ShoppingCart, Store,
     Bell, MapPin, User, Settings, ChevronLeft, ChevronRight,
@@ -1804,7 +1806,8 @@ function SettingsPage() {
 
     const handleUpdatePassword = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (newPassword.length < 8) return setMessage({ type: 'error', text: 'Le mot de passe doit faire au moins 8 caractères.' })
+        const policyError = passwordPolicyError(newPassword)
+        if (policyError) return setMessage({ type: 'error', text: policyError })
         setUpdating(true)
         try {
             await withRetry(async () => {
@@ -1952,11 +1955,12 @@ function SettingsPage() {
                     <div className="relative">
                         <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
                         <input type={showPassword ? 'text' : 'password'} value={newPassword} onChange={e => setNewPassword(e.target.value)}
-                            className="w-full p-4 pl-12 pr-12 rounded-2xl bg-slate-50 dark:bg-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-orange-400 font-bold" placeholder="Min. 8 caractères" />
+                            className="w-full p-4 pl-12 pr-12 rounded-2xl bg-slate-50 dark:bg-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-orange-400 font-bold" placeholder="Ex. : Mayombe#2026" autoComplete="new-password" />
                         <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-orange-500">
                             {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                         </button>
                     </div>
+                    <PasswordPolicyChecklist password={newPassword} className="mt-3" />
                 </div>
                 <button type="submit" disabled={updating || !newPassword} className="w-full py-4 rounded-2xl bg-orange-500 text-white font-black uppercase text-xs tracking-widest flex items-center justify-center gap-3 hover:bg-orange-600 transition-all disabled:opacity-50">
                     {updating ? <Loader2 size={16} className="animate-spin" /> : 'Mettre à jour'}

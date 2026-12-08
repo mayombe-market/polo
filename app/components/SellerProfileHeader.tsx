@@ -3,16 +3,15 @@
 import Link from 'next/link'
 import FollowButton from './FollowButton'
 import ShareButtons from './ShareButtons'
-import StarRating from './StarRating'
-import { Store, MapPin, Calendar, ArrowLeft } from 'lucide-react'
-import VerifiedBadge from './VerifiedBadge'
-import { computeVendorBadges, type VendorBadgeInput } from '@/lib/vendorBadges'
-import type { ResponsivenessSummary } from '@/lib/vendorResponsiveness'
+import { Store, MapPin, Calendar, ArrowLeft, Zap } from 'lucide-react'
+import TrustBadges, { useTrustStats } from './TrustBadges'
+import { isFastResponder, type ResponsivenessSummary } from '@/lib/vendorResponsiveness'
 
 interface SellerProfileHeaderProps {
     profile: any
     followerCount: number
-    followingCount: number
+    /** Plus affiché (remplacé par les ventes réussies), gardé pour compatibilité. */
+    followingCount?: number
     averageRating: number
     reviewCount: number
     productCount: number
@@ -22,7 +21,6 @@ interface SellerProfileHeaderProps {
 export default function SellerProfileHeader({
     profile,
     followerCount,
-    followingCount,
     averageRating,
     reviewCount,
     productCount,
@@ -31,15 +29,10 @@ export default function SellerProfileHeader({
 
     const storeName = profile?.store_name || profile?.shop_name || profile?.full_name || 'Boutique'
 
-    const badgeInput: VendorBadgeInput = {
-        verification_status: profile?.verification_status,
-        confirmed_sales_count: profile?.confirmed_sales_count,
-        averageRating,
-        reviewCount,
-        created_at: profile?.created_at,
-        responsiveness,
-    }
-    const vendorBadges = computeVendorBadges(badgeInput)
+    // Mayombe Confiance : ventes réussies + badges (calculés en base, recalculés à chaque visite)
+    const { stats: trust } = useTrustStats(profile?.id)
+    const isVerified = profile?.verification_status === 'verified'
+    const fast = isFastResponder(responsiveness)
 
     const formatDate = (dateStr: string) => {
         if (!dateStr) return ''
@@ -97,9 +90,6 @@ export default function SellerProfileHeader({
                     <h1 className="text-3xl font-black uppercase italic tracking-tighter dark:text-white">
                         {storeName}
                     </h1>
-                    {profile?.verification_status === 'verified' && (
-                        <VerifiedBadge size="md" />
-                    )}
                     {profile?.subscription_plan === 'premium' && (
                         <span className="px-3 py-1 text-[10px] font-black uppercase rounded-full bg-gradient-to-r from-purple-500 to-indigo-500 text-white shadow-lg shadow-purple-500/20">
                             Premium
@@ -112,21 +102,12 @@ export default function SellerProfileHeader({
                     )}
                 </div>
 
-                {/* Badges de réputation */}
-                {vendorBadges.length > 0 && (
-                    <div className="flex flex-wrap justify-center gap-2 mt-3">
-                        {vendorBadges.map(badge => (
-                            <span
-                                key={badge.id}
-                                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border"
-                                style={{ background: badge.bg, color: badge.color, borderColor: badge.color + '40' }}
-                                title={badge.description}
-                            >
-                                <span className="text-sm leading-none">{badge.emoji}</span>
-                                {badge.label}
-                            </span>
-                        ))}
-                    </div>
+                {/* Badges Mayombe Confiance (toucher un badge = explication) */}
+                <TrustBadges verified={isVerified} stats={trust} className="mt-3" />
+                {fast && (
+                    <p className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        <Zap size={12} className="text-orange-500" aria-hidden /> Répond rapidement aux commandes
+                    </p>
                 )}
 
                 {/* Slogan boutique (court) */}
@@ -162,8 +143,8 @@ export default function SellerProfileHeader({
             <div className="flex justify-center gap-0 mt-6 mx-4 bg-slate-50 dark:bg-slate-900/50 rounded-[2rem] border border-slate-100 dark:border-slate-800 overflow-hidden">
                 {[
                     { value: followerCount, label: 'Abonnés' },
-                    { value: followingCount, label: 'Abonnements' },
-                    { value: averageRating > 0 ? `${averageRating} ★` : '—', label: 'Note' },
+                    { value: trust.completed_sales, label: trust.completed_sales > 1 ? 'Ventes réussies' : 'Vente réussie' },
+                    { value: averageRating > 0 ? `${averageRating.toFixed(1)}/5` : '—', label: 'Note' },
                     { value: reviewCount, label: 'Avis' },
                 ].map((stat, i) => (
                     <div

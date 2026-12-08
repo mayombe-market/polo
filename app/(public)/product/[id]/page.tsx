@@ -29,6 +29,7 @@ import { isHotelListing } from '@/lib/hotelListing'
 import { isPromoActive, getPromoPrice, getPromoTimeRemaining } from '@/lib/promo'
 import { safeGetUser, withTimeout } from '@/lib/supabase-utils'
 import VerifiedBadge from '@/app/components/VerifiedBadge'
+import TrustBadges, { useTrustStats } from '@/app/components/TrustBadges'
 import SizeGuideModal from '@/app/components/SizeGuideModal'
 import { getVariantColorHex } from '@/lib/productVariantsPresets'
 import {
@@ -62,6 +63,8 @@ export default function ProductDetailPage() {
 
     const [product, setProduct] = useState<any>(null)
     const [shop, setShop] = useState<any>(null)
+    // Mayombe Confiance : ventes réussies et badges du vendeur (chargés après la fiche, non bloquant)
+    const { stats: trust } = useTrustStats(shop?.id)
     const [user, setUser] = useState<any>(null)
     const [reviews, setReviews] = useState<any[]>([])
 
@@ -797,8 +800,18 @@ export default function ProductDetailPage() {
                             <div className="flex items-center gap-2 mt-0.5">
                                 <span className="text-slate-400 text-[11px]">{followerCount} abonnés</span>
                                 <span className="text-slate-300 dark:text-slate-600 text-[8px]">●</span>
-                                <span className="text-amber-500 text-[11px]">★ {avgRating.toFixed(1)}</span>
+                                <span className="text-amber-500 text-[11px]">
+                                    ★ {(trust.review_count > 0 ? trust.average_rating : avgRating).toFixed(1)}
+                                    {trust.review_count > 0 && <span className="text-slate-400"> ({trust.review_count} avis)</span>}
+                                </span>
+                                {trust.completed_sales > 0 && (
+                                    <>
+                                        <span className="text-slate-300 dark:text-slate-600 text-[8px]">●</span>
+                                        <span className="text-slate-400 text-[11px]">{trust.completed_sales} vente{trust.completed_sales > 1 ? 's' : ''} réussie{trust.completed_sales > 1 ? 's' : ''}</span>
+                                    </>
+                                )}
                             </div>
+                            <TrustBadges verified={false} stats={trust} variant="compact" className="mt-1.5" />
                             {shop?.shop_description?.trim() && (
                                 <p className="text-slate-500 dark:text-slate-400 text-[11px] leading-snug mt-1.5 line-clamp-2">
                                     {shop.shop_description.trim()}

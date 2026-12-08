@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest'
 import {
     vendorAnsweredAt, isAwaitingVendor, summarizeResponsiveness, isFastResponder, formatDelay,
 } from '@/lib/vendorResponsiveness'
-import { computeVendorBadges } from '@/lib/vendorBadges'
 import { buildOrderTimeline } from '@/lib/vendorPaymentDecision'
 import { buildVendorReminderEmail } from '@/lib/orderDecisionEmails'
 
@@ -40,8 +39,7 @@ describe('temps de réponse du vendeur', () => {
 describe('badge « Répond rapidement »', () => {
     it('obtenu : au moins 3 réponses, médiane ≤ 1 h', () => {
         expect(isFastResponder({ answered: 3, medianMinutes: 45 })).toBe(true)
-        const badges = computeVendorBadges({ responsiveness: { answered: 5, medianMinutes: 20 }, created_at: '2020-01-01', confirmed_sales_count: 10 })
-        expect(badges.map(b => b.id)).toContain('fast')
+        expect(isFastResponder({ answered: 5, medianMinutes: 20 })).toBe(true)
     })
     it('refusé : trop peu de commandes ou trop lent', () => {
         expect(isFastResponder({ answered: 2, medianMinutes: 5 })).toBe(false)

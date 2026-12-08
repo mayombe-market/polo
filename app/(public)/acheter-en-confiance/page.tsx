@@ -1,5 +1,14 @@
 import Link from 'next/link'
-import { ShieldCheck, Star, Truck, CreditCard, MessageCircle, Users, Award, CheckCircle, ArrowLeft } from 'lucide-react'
+import { ShieldCheck, Star, Truck, CreditCard, MessageCircle, Users, Award, CheckCircle, ArrowLeft, Handshake, ShoppingBag, Medal } from 'lucide-react'
+import { TRUST_BADGES, type TrustBadgeId } from '@/lib/trustBadges'
+
+const BADGE_ICONS: Record<TrustBadgeId, typeof ShieldCheck> = {
+    verified: ShieldCheck,
+    met: Handshake,
+    sales_5: ShoppingBag,
+    sales_21: Medal,
+    excellence: Star,
+}
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
@@ -15,7 +24,7 @@ const GUARANTEES = [
         points: [
             'Chaque vendeur soumet ses pièces justificatives (RCCM, NIU, CNI).',
             'Notre équipe valide manuellement chaque dossier avant activation.',
-            'Un badge ✅ indique les vendeurs dont l\'identité est confirmée.',
+            'Le badge « Identité vérifiée » indique les vendeurs dont l\'identité est confirmée.',
             'Les comptes suspects sont suspendus immédiatement.',
         ],
     },
@@ -78,7 +87,7 @@ const GUARANTEES = [
 
 const STEPS = [
     { step: '1', label: 'Parcourez les produits', desc: 'Filtrez par catégorie, prix ou ville.' },
-    { step: '2', label: 'Choisissez un vendeur vérifié', desc: 'Repérez le badge ✅ et lisez les avis.' },
+    { step: '2', label: 'Choisissez un vendeur vérifié', desc: 'Repérez les badges Mayombe Confiance et lisez les avis.' },
     { step: '3', label: 'Passez votre commande', desc: 'Sélectionnez votre mode de livraison.' },
     { step: '4', label: 'Payez via Mobile Money', desc: 'MTN MoMo ou Airtel Money, en toute sécurité.' },
     { step: '5', label: 'Confirmez votre paiement', desc: 'Entrez l\'ID de transaction pour valider.' },
@@ -182,22 +191,30 @@ export default function AcheterEnConfiancePage() {
                         <Award size={18} className="text-orange-500" />
                         <h2 className="text-lg font-black dark:text-white">Comprendre les badges vendeurs</h2>
                     </div>
+                    <p className="mb-4 text-sm text-slate-600 dark:text-slate-400">
+                        Les badges <strong>Mayombe Confiance</strong> sont gratuits : un vendeur ne peut pas les acheter.
+                        Ils se gagnent avec des preuves (identité contrôlée, rencontre avec l’équipe, commandes réellement livrées, avis de vrais clients)
+                        et disparaissent si le vendeur ne remplit plus les conditions.
+                    </p>
                     <div className="space-y-3">
-                        {[
-                            { emoji: '🆕', label: 'Nouveau vendeur', desc: 'Vient de rejoindre la plateforme. Aidez-le avec un premier avis !', color: '#2563EB' },
-                            { emoji: '✅', label: 'Vendeur vérifié', desc: 'Identité et documents contrôlés par notre équipe.', color: '#059669' },
-                            { emoji: '⭐', label: 'Bien évalué', desc: 'Note moyenne ≥ 4,5/5 sur au moins 10 avis clients.', color: '#6366F1' },
-                            { emoji: '🏆', label: 'Vendeur de confiance', desc: '30+ ventes confirmées, note ≥ 4,5/5 et 10+ avis clients.', color: '#D97706' },
-                        ].map(b => (
-                            <div key={b.label} className="flex items-start gap-3 p-3 rounded-xl" style={{ background: b.color + '10' }}>
-                                <span className="text-xl leading-none">{b.emoji}</span>
-                                <div>
-                                    <p className="text-sm font-bold" style={{ color: b.color }}>{b.label}</p>
-                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{b.desc}</p>
+                        {TRUST_BADGES.map(b => {
+                            const Icon = BADGE_ICONS[b.id]
+                            return (
+                                <div key={b.id} className="flex items-start gap-3 rounded-xl border border-slate-100 p-3 dark:border-slate-800">
+                                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${b.tone}`}>
+                                        <Icon size={16} aria-hidden />
+                                    </span>
+                                    <div>
+                                        <p className="text-sm font-bold dark:text-white">{b.label}</p>
+                                        <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{b.meaning}</p>
+                                    </div>
                                 </div>
-                            </div>
-                        ))}
+                            )
+                        })}
                     </div>
+                    <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
+                        Une vente compte seulement quand le client a reçu son colis et donné son code de livraison au vendeur. Les avis viennent uniquement de clients livrés.
+                    </p>
                 </div>
 
                 {/* CTA */}

@@ -215,7 +215,7 @@ const getMenuItems = (_verificationStatus?: string, isHotelVendor?: boolean): { 
         { id: 'messagerie',   label: 'Messagerie',                   icon: MessageCircle },
         ...(isHotelVendor ? [{ id: 'hotel_reviews' as Page, label: 'Avis clients', icon: Star }] : []),
         { id: 'shop',         label: 'Ma boutique',                  icon: Store },
-        { id: 'reputation',   label: 'Ma réputation',                icon: Award },
+        { id: 'reputation',   label: 'Mayombe Confiance',            icon: Award },
         { id: 'stats',        label: 'Statistiques',                 icon: BarChart3 },
         { id: 'wallet',       label: 'Paiements',                    icon: Banknote },
         { id: 'verification', label: 'Vérification',                 icon: Shield },
@@ -379,7 +379,7 @@ export default function DashboardClient({ products: initialProducts, profile, us
         const tab = params.get('tab') as Page | null
         const allowed: Page[] = [
             'dashboard', 'products', 'add', 'orders', 'negotiations', 'messages',
-            'notifs', 'stats', 'wallet', 'shop', 'settings',
+            'notifs', 'stats', 'wallet', 'shop', 'settings', 'reputation', 'verification',
         ]
         if (tab && allowed.includes(tab)) {
             setActivePage(tab)
@@ -1343,6 +1343,7 @@ export default function DashboardClient({ products: initialProducts, profile, us
                     <VendorReputationDashboard
                         profile={profile}
                         followerCount={followerCount}
+                        onNavigate={setActivePage}
                     />
                 )}
 

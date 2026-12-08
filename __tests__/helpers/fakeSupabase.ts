@@ -54,6 +54,7 @@ export function fakeClient(db: FakeDb) {
             update: (p: any) => { op = 'update'; payload = p; return builder },
             eq: (c: string, v: any) => { filters.push(r => r[c] === v); return builder },
             in: (c: string, vs: any[]) => { filters.push(r => vs.includes(r[c])); return builder },
+            is: (c: string, v: any) => { filters.push(r => (r[c] ?? null) === v); return builder },
             order: () => builder,
             limit: () => builder,
             maybeSingle: async () => { const { data } = run(); return { data: (data as Row[])[0] ?? null, error: null } },

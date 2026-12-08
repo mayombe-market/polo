@@ -1,237 +1,299 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { toast } from 'sonner'
+import { CheckCircle2, ChevronRight, Clock, Loader2, MessageSquareReply, Star, Video, Users } from 'lucide-react'
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
-import { computeVendorBadges, BADGE_DEFINITIONS, type VendorBadge } from '@/lib/vendorBadges'
-import { getVendorResponsiveness } from '@/app/actions/vendorResponsiveness'
-import type { ResponsivenessSummary } from '@/lib/vendorResponsiveness'
-import { Star, TrendingUp, Users, ShoppingBag, Award, ChevronRight, Lightbulb } from 'lucide-react'
-import VendorReviewCard from './VendorReviewCard'
+import { cancelMeetingRequest, getMyTrustOverview, requestMeeting, type TrustOverview } from '@/app/actions/trust'
+import {
+    EMPTY_TRUST_STATS,
+    MEET_MODE_LABEL,
+    TRUST_BADGES,
+    TRUST_THRESHOLDS,
+    earnedTrustBadges,
+    salesProgress,
+    type TrustBadgeId,
+} from '@/lib/trustBadges'
+import { TRUST_BADGE_ICONS } from './TrustBadges'
+import VendorReviewCard, { type VendorReview } from './VendorReviewCard'
 
-interface ReputationStats {
-    averageRating: number
-    reviewCount: number
-    followerCount: number
-    confirmedSales: number
+const fmtDate = (d?: string | null) =>
+    d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : ''
+
+function ProgressBar({ ratio }: { ratio: number }) {
+    return (
+        <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}>
+            <div className="h-full rounded-full bg-orange-500 transition-[width] duration-500" style={{ width: `${Math.round(ratio * 100)}%` }} />
+        </div>
+    )
 }
 
-interface Tip {
-    text: string
-    icon: 'star' | 'users' | 'bag'
-    done: boolean
-}
-
-function buildTips(stats: ReputationStats, badges: VendorBadge[]): Tip[] {
-    const tips: Tip[] = []
-    const hasTrusted = badges.some(b => b.id === 'trusted')
-    const hasWellRated = badges.some(b => b.id === 'well_rated')
-    const hasVerified = badges.some(b => b.id === 'verified')
-
-    if (!hasVerified) {
-        tips.push({ text: 'Faites vérifier votre compte pour obtenir le badge Vendeur vérifié.', icon: 'star', done: false })
-    }
-    if (stats.reviewCount < 10) {
-        tips.push({ text: `Obtenez ${10 - stats.reviewCount} avis supplémentaire${10 - stats.reviewCount > 1 ? 's' : ''} pour débloquer le badge Bien évalué.`, icon: 'star', done: hasWellRated || hasTrusted })
-    }
-    if (stats.averageRating > 0 && stats.averageRating < 4.5 && stats.reviewCount >= 5) {
-        tips.push({ text: 'Soignez vos emballages et répondez aux messages rapidement pour améliorer votre note.', icon: 'star', done: false })
-    }
-    if (stats.followerCount < 20) {
-        tips.push({ text: 'Partagez votre boutique sur WhatsApp pour gagner des abonnés.', icon: 'users', done: false })
-    }
-    if (stats.confirmedSales < 30) {
-        tips.push({ text: `Atteignez 30 ventes confirmées pour le badge Vendeur de confiance (${stats.confirmedSales}/30).`, icon: 'bag', done: hasTrusted })
-    }
-
-    return tips.slice(0, 4)
-}
-
-export default function VendorReputationDashboard({ profile, followerCount }: { profile: any; followerCount: number }) {
-    const [stats, setStats] = useState<ReputationStats>({
-        averageRating: 0,
-        reviewCount: 0,
-        followerCount,
-        confirmedSales: profile?.confirmed_sales_count ?? 0,
-    })
-    const [recentReviews, setRecentReviews] = useState<any[]>([])
+/** Mayombe Confiance — badges, progression, avis et demande de rencontre (espace vendeur). */
+export default function VendorReputationDashboard({
+    profile,
+    onNavigate,
+}: {
+    profile: { id?: string } | null
+    followerCount?: number
+    onNavigate?: (page: 'verification' | 'orders') => void
+}) {
+    const [overview, setOverview] = useState<TrustOverview | null>(null)
+    const [reviews, setReviews] = useState<VendorReview[]>([])
     const [loading, setLoading] = useState(true)
-    const [responsiveness, setResponsiveness] = useState<ResponsivenessSummary | null>(null)
+    const [mode, setMode] = useState<'in_person' | 'video' | null>(null)
+    const [note, setNote] = useState('')
+    const [sending, setSending] = useState(false)
 
-    useEffect(() => {
+    const load = useCallback(async () => {
         if (!profile?.id) { setLoading(false); return }
-        const supabase = getSupabaseBrowserClient()
+        const [ov, rv] = await Promise.all([
+            getMyTrustOverview().catch(() => null),
+            getSupabaseBrowserClient().rpc('get_seller_reviews', { p_seller_id: profile.id }).then(r => r.data, () => null),
+        ])
+        if (ov && !('error' in ov)) setOverview(ov)
+        setReviews(Array.isArray(rv) ? (rv as VendorReview[]) : [])
+        setLoading(false)
+    }, [profile?.id])
 
-        const load = async () => {
-            try {
-                const { data: reviewsData } = await supabase.rpc('get_seller_reviews', { p_seller_id: profile.id })
-                const reviews: any[] = reviewsData || []
-                getVendorResponsiveness(profile.id).then(setResponsiveness).catch(() => {})
+    useEffect(() => { void load() }, [load])
 
-                const ratings = reviews.map((r: any) => r.rating ?? r.vendor_rating).filter((r: any) => typeof r === 'number' && r > 0)
-                const avg = ratings.length > 0 ? parseFloat((ratings.reduce((s: number, r: number) => s + r, 0) / ratings.length).toFixed(1)) : 0
+    const stats = overview?.stats ?? EMPTY_TRUST_STATS
+    const verified = overview?.verified ?? false
+    const earned = useMemo(() => new Set(earnedTrustBadges({ verified, stats })), [verified, stats])
+    const unanswered = reviews.filter(r => !r.vendor_reply)
+    const answered = reviews.filter(r => r.vendor_reply)
+    const req = overview?.request ?? null
+    const openReq = req && (req.status === 'pending' || req.status === 'scheduled') ? req : null
 
-                setStats({
-                    averageRating: avg,
-                    reviewCount: reviews.length,
-                    followerCount,
-                    confirmedSales: profile?.confirmed_sales_count ?? 0,
-                })
-                setRecentReviews(reviews.slice(0, 10))
-            } finally {
-                setLoading(false)
-            }
-        }
+    const sendRequest = async () => {
+        if (!mode) return
+        setSending(true)
+        const res = await requestMeeting({ mode, note })
+        setSending(false)
+        if ('error' in res) { toast.error(res.error); return }
+        toast.success('Demande envoyée : l’équipe Mayombe vous contacte pour fixer le rendez-vous.')
+        setMode(null); setNote('')
+        void load()
+    }
 
-        load()
-    }, [profile?.id, followerCount, profile?.confirmed_sales_count])
-
-    const badges = computeVendorBadges({
-        verification_status: profile?.verification_status,
-        confirmed_sales_count: stats.confirmedSales,
-        averageRating: stats.averageRating,
-        reviewCount: stats.reviewCount,
-        created_at: profile?.created_at,
-        responsiveness,
-    })
-
-    const tips = buildTips(stats, badges)
-
-    const statCards = [
-        { label: 'Note moyenne', value: stats.averageRating > 0 ? `${stats.averageRating} ★` : '—', icon: Star, color: 'text-amber-500', bg: 'bg-amber-50 dark:bg-amber-900/20' },
-        { label: 'Avis reçus', value: stats.reviewCount, icon: TrendingUp, color: 'text-indigo-500', bg: 'bg-indigo-50 dark:bg-indigo-900/20' },
-        { label: 'Abonnés', value: stats.followerCount, icon: Users, color: 'text-pink-500', bg: 'bg-pink-50 dark:bg-pink-900/20' },
-        { label: 'Ventes confirmées', value: stats.confirmedSales, icon: ShoppingBag, color: 'text-green-500', bg: 'bg-green-50 dark:bg-green-900/20' },
-    ]
+    const cancelRequest = async () => {
+        if (!openReq) return
+        setSending(true)
+        const res = await cancelMeetingRequest(openReq.id)
+        setSending(false)
+        if ('error' in res) { toast.error(res.error); return }
+        toast.success('Demande annulée')
+        void load()
+    }
 
     if (loading) {
         return (
             <div className="flex justify-center py-20">
-                <div className="w-8 h-8 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
+                <Loader2 className="animate-spin text-orange-500" size={28} />
             </div>
         )
     }
 
+    const s5 = salesProgress(stats.completed_sales, TRUST_THRESHOLDS.salesFirst)
+    const s21 = salesProgress(stats.completed_sales, TRUST_THRESHOLDS.salesExperienced)
+    const reviewsLeft = Math.max(0, TRUST_THRESHOLDS.excellenceMinReviews - stats.review_count)
+    const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`
+
+    const progressFor = (id: TrustBadgeId) => {
+        if (id === 'sales_5' && !s5.done) return { ratio: s5.ratio, text: `${stats.completed_sales}/${TRUST_THRESHOLDS.salesFirst} — plus que ${plural(s5.remaining, 'vente')} réussie${s5.remaining > 1 ? 's' : ''}.` }
+        if (id === 'sales_21' && !s21.done) return { ratio: s21.ratio, text: `${stats.completed_sales}/${TRUST_THRESHOLDS.salesExperienced} — plus que ${plural(s21.remaining, 'vente')} réussie${s21.remaining > 1 ? 's' : ''}.` }
+        if (id === 'excellence' && !earned.has('excellence')) {
+            const ratio = Math.min(1, stats.review_count / TRUST_THRESHOLDS.excellenceMinReviews)
+            const text = reviewsLeft > 0
+                ? `${stats.review_count}/${TRUST_THRESHOLDS.excellenceMinReviews} avis — encore ${reviewsLeft} avis${stats.review_count > 0 ? ` (note actuelle ${stats.average_rating.toFixed(1)}/5)` : ''}.`
+                : `Note actuelle ${stats.average_rating.toFixed(1)}/5 : il faut au moins 4,5/5.`
+            return { ratio, text }
+        }
+        return null
+    }
+
+    const summary = [
+        { label: stats.completed_sales > 1 ? 'Ventes réussies' : 'Vente réussie', value: stats.completed_sales },
+        { label: 'Note moyenne', value: stats.review_count > 0 ? `${stats.average_rating.toFixed(1)}/5` : '—' },
+        { label: 'Avis clients', value: stats.review_count },
+        { label: 'Sans réponse', value: unanswered.length },
+    ]
+
     return (
-        <div className="max-w-2xl mx-auto space-y-6 px-1">
-
-            {/* Header */}
+        <div className="mx-auto max-w-2xl space-y-6 px-1">
             <div>
-                <h2 className="text-xl font-black uppercase italic tracking-tighter dark:text-white">Ma réputation</h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Votre image sur Mayombe Market</p>
+                <h2 className="text-xl font-black uppercase italic tracking-tighter dark:text-white">Mayombe <span className="text-orange-500">Confiance</span></h2>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                    Vos badges rassurent les acheteurs. Ils sont <strong>gratuits</strong> : ils ne s’achètent pas, ils se gagnent en livrant bien vos clients.
+                </p>
             </div>
 
-            {/* Badges */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-5">
-                <div className="flex items-center gap-2 mb-4">
-                    <Award size={16} className="text-orange-500" />
-                    <span className="text-sm font-bold dark:text-white">Vos badges</span>
-                </div>
-                {badges.length === 0 ? (
-                    <p className="text-sm text-slate-400">Aucun badge pour l'instant. Continuez à vendre !</p>
-                ) : (
-                    <div className="flex flex-wrap gap-3">
-                        {badges.map(badge => (
-                            <div
-                                key={badge.id}
-                                className="flex items-center gap-2 px-4 py-2.5 rounded-xl border"
-                                style={{ background: badge.bg, borderColor: badge.color + '30', color: badge.color }}
-                            >
-                                <span className="text-base leading-none">{badge.emoji}</span>
-                                <div>
-                                    <p className="text-xs font-bold leading-tight">{badge.label}</p>
-                                    <p className="text-[10px] opacity-70 leading-tight mt-0.5 max-w-[200px]">{badge.description}</p>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                )}
-
-                {/* Tous les badges possibles */}
-                <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-3">Tous les badges</p>
-                    <div className="grid grid-cols-2 gap-2">
-                        {BADGE_DEFINITIONS.map(def => {
-                            const earned = badges.some(b => b.id === def.id)
-                            return (
-                                <div
-                                    key={def.id}
-                                    className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-opacity ${earned ? 'opacity-100' : 'opacity-35'}`}
-                                    style={{ background: earned ? def.bg : '#F1F5F9', color: earned ? def.color : '#94A3B8' }}
-                                >
-                                    <span>{def.emoji}</span>
-                                    <span>{def.label}</span>
-                                    {earned && <span className="ml-auto text-[9px] font-black uppercase">Obtenu</span>}
-                                </div>
-                            )
-                        })}
-                    </div>
-                </div>
-            </div>
-
-            {/* Stats */}
-            <div className="grid grid-cols-2 gap-3">
-                {statCards.map(s => (
-                    <div key={s.label} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-4">
-                        <div className={`w-8 h-8 rounded-lg ${s.bg} flex items-center justify-center mb-3`}>
-                            <s.icon size={16} className={s.color} />
-                        </div>
-                        <p className="text-2xl font-black tracking-tighter dark:text-white">{s.value}</p>
-                        <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mt-0.5">{s.label}</p>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {summary.map(c => (
+                    <div key={c.label} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                        <p className="text-2xl font-black tracking-tighter dark:text-white">{c.value}</p>
+                        <p className="mt-0.5 text-[10px] font-bold uppercase tracking-widest text-slate-500">{c.label}</p>
                     </div>
                 ))}
             </div>
 
-            {/* Conseils personnalisés */}
-            {tips.length > 0 && (
-                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-5">
-                    <div className="flex items-center gap-2 mb-4">
-                        <Lightbulb size={16} className="text-orange-500" />
-                        <span className="text-sm font-bold dark:text-white">Conseils pour progresser</span>
-                    </div>
-                    <div className="space-y-3">
-                        {tips.map((tip, i) => (
-                            <div
-                                key={i}
-                                className={`flex items-start gap-3 p-3 rounded-xl ${tip.done ? 'opacity-50' : ''}`}
-                                style={{ background: tip.done ? '#F8FAFC' : '#FFF7ED' }}
-                            >
-                                <div className={`w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center text-[11px] font-black ${tip.done ? 'bg-green-100 text-green-600' : 'bg-orange-100 text-orange-600'}`}>
-                                    {tip.done ? '✓' : (i + 1)}
-                                </div>
-                                <p className={`text-xs leading-relaxed ${tip.done ? 'line-through text-slate-400' : 'text-slate-700 dark:text-slate-300'}`}>
-                                    {tip.text}
-                                </p>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            )}
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                <strong className="text-slate-900 dark:text-white">Comment une vente compte ?</strong> Quand vous remettez le colis, demandez au client son
+                <strong> code de livraison</strong> (6 caractères) et tapez-le dans
+                {onNavigate ? (
+                    <button type="button" onClick={() => onNavigate('orders')} className="mx-1 cursor-pointer font-bold text-orange-600 hover:underline">Mes commandes</button>
+                ) : ' Mes commandes '}
+                : la commande passe « livrée » et compte comme vente réussie. Une commande annulée ne compte pas.
+            </div>
 
-            {/* Derniers avis */}
-            {recentReviews.length > 0 && (
-                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-5">
-                    <div className="flex items-center gap-2 mb-4">
-                        <Star size={16} className="text-amber-500" />
-                        <span className="text-sm font-bold dark:text-white">Derniers avis reçus</span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
-                        Les avis viennent de clients qui ont reçu leur commande. Répondez à chacun, même aux critiques : les acheteurs lisent vos réponses.
-                    </p>
-                    <div>
-                        {recentReviews.map((review: any) => (
-                            <VendorReviewCard key={review.id} review={review} />
-                        ))}
-                    </div>
-                    <a
-                        href={`/store/${profile?.id}?tab=reviews`}
-                        className="mt-3 flex items-center gap-1 text-xs font-bold text-orange-500 hover:text-orange-600 transition-colors"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                    >
-                        Voir tous les avis <ChevronRight size={12} />
-                    </a>
+            {/* Badges */}
+            <section className="space-y-3">
+                <h3 className="text-xs font-black uppercase tracking-widest text-slate-500">Vos badges</h3>
+                {TRUST_BADGES.map(def => {
+                    const Icon = TRUST_BADGE_ICONS[def.id]
+                    const has = earned.has(def.id)
+                    const prog = progressFor(def.id)
+                    return (
+                        <div key={def.id} className={`rounded-2xl border bg-white p-4 dark:bg-slate-900 ${has ? 'border-emerald-200 dark:border-emerald-500/30' : 'border-slate-200 dark:border-slate-800'}`}>
+                            <div className="flex items-start gap-3">
+                                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${has ? def.tone : 'border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-700 dark:bg-slate-800'}`}>
+                                    <Icon size={18} aria-hidden />
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <p className="text-sm font-bold dark:text-white">{def.label}</p>
+                                        {has ? (
+                                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-black uppercase text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+                                                <CheckCircle2 size={11} /> Obtenu
+                                            </span>
+                                        ) : (
+                                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-500 dark:bg-slate-800">À obtenir</span>
+                                        )}
+                                        {def.automatic && <span className="text-[10px] text-slate-500">automatique</span>}
+                                    </div>
+                                    <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                                        {has
+                                            ? def.id === 'met' && stats.met_method ? `Rencontre ${MEET_MODE_LABEL[stats.met_method]} validée par l’équipe.` : def.meaning
+                                            : def.howTo}
+                                    </p>
+                                    {prog && (
+                                        <>
+                                            <ProgressBar ratio={prog.ratio} />
+                                            <p className="mt-1 text-[11px] font-semibold text-slate-500">{prog.text}</p>
+                                        </>
+                                    )}
+
+                                    {/* Identité : renvoi vers la vérification existante */}
+                                    {def.id === 'verified' && !has && onNavigate && (
+                                        <button type="button" onClick={() => onNavigate('verification')}
+                                            className="mt-2 inline-flex cursor-pointer items-center gap-1 text-[11px] font-black uppercase text-orange-600 hover:underline">
+                                            {overview?.verificationStatus === 'pending' ? 'Vérification en cours — voir' : 'Faire vérifier mon identité'} <ChevronRight size={12} />
+                                        </button>
+                                    )}
+
+                                    {/* Rencontre : demande gratuite */}
+                                    {def.id === 'met' && !has && (
+                                        <div className="mt-3">
+                                            {openReq ? (
+                                                <div className="rounded-xl bg-sky-50 p-3 text-xs text-sky-800 dark:bg-sky-500/10 dark:text-sky-200">
+                                                    <p className="flex items-center gap-1.5 font-bold">
+                                                        <Clock size={13} />
+                                                        {openReq.status === 'scheduled'
+                                                            ? `Rendez-vous fixé ${MEET_MODE_LABEL[openReq.mode]}${openReq.scheduled_at ? ` le ${fmtDate(openReq.scheduled_at)}` : ''}`
+                                                            : `Demande envoyée (${MEET_MODE_LABEL[openReq.mode]}) — l’équipe va vous contacter`}
+                                                    </p>
+                                                    {openReq.admin_note && <p className="mt-1">{openReq.admin_note}</p>}
+                                                    {openReq.status === 'pending' && (
+                                                        <button type="button" onClick={cancelRequest} disabled={sending}
+                                                            className="mt-2 cursor-pointer text-[11px] font-bold text-slate-500 hover:text-red-600 disabled:opacity-50">
+                                                            Annuler ma demande
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                <>
+                                                    {req?.status === 'refused' && (
+                                                        <p className="mb-2 rounded-xl bg-red-50 p-3 text-xs text-red-700 dark:bg-red-500/10 dark:text-red-300">
+                                                            Dernière demande non validée{req.admin_note ? ` : ${req.admin_note}` : '.'} Vous pouvez refaire une demande.
+                                                        </p>
+                                                    )}
+                                                    <p className="mb-2 text-[11px] font-bold text-slate-500">Demander une rencontre (gratuit) :</p>
+                                                    <div className="grid grid-cols-2 gap-2">
+                                                        {([
+                                                            { id: 'in_person', label: 'En personne', sub: 'Un membre de l’équipe vient vous voir', Icon: Users },
+                                                            { id: 'video', label: 'Appel vidéo', sub: 'Vous montrez votre boutique en direct', Icon: Video },
+                                                        ] as const).map(o => (
+                                                            <button key={o.id} type="button" onClick={() => setMode(o.id)} aria-pressed={mode === o.id}
+                                                                className={`cursor-pointer rounded-xl border p-3 text-left transition-colors duration-200 ${mode === o.id ? 'border-orange-500 bg-orange-50 dark:bg-orange-500/10' : 'border-slate-200 hover:border-orange-300 dark:border-slate-700'}`}>
+                                                                <o.Icon size={16} className="text-orange-500" aria-hidden />
+                                                                <p className="mt-1 text-xs font-bold dark:text-white">{o.label}</p>
+                                                                <p className="text-[10px] leading-snug text-slate-500">{o.sub}</p>
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                    {mode && (
+                                                        <div className="mt-2 space-y-2">
+                                                            <textarea value={note} onChange={e => setNote(e.target.value.slice(0, 500))} rows={2}
+                                                                aria-label="Vos disponibilités"
+                                                                placeholder="Vos disponibilités, votre quartier… (facultatif)"
+                                                                className="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs focus:outline-none focus:ring-2 focus:ring-orange-500/30 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
+                                                            <p className="text-[10px] leading-snug text-slate-500">
+                                                                Pendant la rencontre, l’équipe vous pose quelques questions sur votre activité (depuis quand, où, livraison, réclamations).
+                                                                {mode === 'video' && ' En vidéo, montrez vos produits et votre lieu de vente : un simple appel sans image ne suffit pas.'}
+                                                            </p>
+                                                            <button type="button" onClick={sendRequest} disabled={sending}
+                                                                className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-[11px] font-black uppercase text-white hover:bg-orange-600 disabled:opacity-50">
+                                                                {sending && <Loader2 size={12} className="animate-spin" />} Envoyer ma demande
+                                                            </button>
+                                                        </div>
+                                                    )}
+                                                </>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    )
+                })}
+            </section>
+
+            {/* Avis */}
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                <div className="mb-1 flex items-center gap-2">
+                    <Star size={16} className="text-amber-500" aria-hidden />
+                    <h3 className="text-sm font-bold dark:text-white">Avis de vos clients</h3>
                 </div>
-            )}
+                <p className="mb-3 text-[11px] leading-relaxed text-slate-500">
+                    Seuls les clients qui ont reçu leur commande peuvent noter. Les avis ne peuvent pas être supprimés : répondez à chacun, même aux critiques — les acheteurs lisent vos réponses.
+                </p>
+                {reviews.length === 0 ? (
+                    <p className="py-6 text-center text-xs text-slate-500">Pas encore d’avis. Ils arrivent après vos premières livraisons avec code.</p>
+                ) : (
+                    <>
+                        {unanswered.length > 0 && (
+                            <div className="mb-3">
+                                <p className="mb-1 flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-orange-600">
+                                    <MessageSquareReply size={12} /> À répondre ({unanswered.length})
+                                </p>
+                                {unanswered.map(r => <VendorReviewCard key={r.id} review={r} onReplied={() => void load()} />)}
+                            </div>
+                        )}
+                        {answered.length > 0 && (
+                            <div>
+                                <p className="mb-1 text-[10px] font-black uppercase tracking-widest text-slate-500">Déjà répondus</p>
+                                {answered.slice(0, 10).map(r => <VendorReviewCard key={r.id} review={r} />)}
+                            </div>
+                        )}
+                        {profile?.id && (
+                            <a href={`/store/${profile.id}?tab=reviews`} target="_blank" rel="noopener noreferrer"
+                                className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-orange-600 hover:underline">
+                                Voir les avis sur ma boutique <ChevronRight size={12} />
+                            </a>
+                        )}
+                    </>
+                )}
+            </section>
         </div>
     )
 }

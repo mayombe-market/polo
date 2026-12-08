@@ -35,7 +35,7 @@ import { formatOrderNumber } from '@/lib/formatOrderNumber'
 import { getMyProductViews } from '@/app/actions/analytics'
 import { getMyOrderLabels } from '@/app/actions/orderLabels'
 import { getVendorOrders, updateOrderStatus as serverUpdateStatus, deleteProduct as serverDeleteProduct, activatePromo, deactivatePromo, applyPendingPlan, updateProduct } from '@/app/actions/orders'
-import { acceptCodOrder, rejectCodOrder, collectCodCash } from '@/app/actions/cod'
+import { acceptCodOrder, rejectCodOrder, confirmDeliveryWithCode } from '@/app/actions/cod'
 import { DAY_KEYS, DAY_LABELS, DEFAULT_SCHEDULE, computeIsOpen, type DayKey, type DaySchedule, type ShopSchedule } from '@/lib/shopSchedule'
 import { isPromoActive } from '@/lib/promo'
 import { getSellerNegotiations, respondToNegotiation } from '@/app/actions/negotiations'
@@ -687,6 +687,14 @@ export default function DashboardClient({ products: initialProducts, profile, us
         } finally { setUpdating(null) }
     }
 
+    /** Livraison validée par le code client (côté serveur) : mise à jour locale seulement. */
+    const markDelivered = (orderId: string) => {
+        setOrders(prev => prev.map(o => o.id === orderId
+            ? { ...o, status: 'delivered', delivered_at: new Date().toISOString(), has_delivery_code: false }
+            : o))
+        router.refresh()
+    }
+
     const totalViews = products?.reduce((acc: number, p: any) => acc + (p.views_count || 0), 0) || 0
     const totalOrders = orders.length
     const totalRevenue = useMemo(() =>
@@ -1211,6 +1219,7 @@ export default function DashboardClient({ products: initialProducts, profile, us
                         filteredOrders={filteredOrders}
                         updating={updating}
                         updateStatus={updateStatus}
+                        markDelivered={markDelivered}
                         getStatusDetails={getStatusDetails}
                         currentVendorId={user?.id}
                         ordersBlockState={
@@ -2183,6 +2192,7 @@ function OrdersPage({
     filteredOrders,
     updating,
     updateStatus,
+    markDelivered,
     getStatusDetails,
     currentVendorId,
     /** Agrège loading / erreur réseau / accès vendeur refusé — évite un spinner infini ou une liste vide trompeuse. */
@@ -2232,11 +2242,15 @@ function OrdersPage({
 
     const handleCollectCash = async (orderId: string) => {
         const code = (codCodeInput[orderId] || '').trim().toUpperCase()
-        if (code.length !== 6) { toast.error('Code de livraison invalide (6 caractères)'); return }
+        if (code.length !== 6) { toast.error('Le code de livraison fait 6 caractères.'); return }
         setCodAction(orderId + ':collect')
-        const res = await collectCodCash(orderId, code)
+        const res = await confirmDeliveryWithCode(orderId, code)
         if ('error' in res) { toast.error(res.error) }
-        else { toast.success('Encaissement confirmé !'); updateStatus(orderId, 'delivered') }
+        else {
+            toast.success('Commande livrée ! La vente est comptée.')
+            setCodCodeInput(prev => ({ ...prev, [orderId]: '' }))
+            markDelivered?.(orderId)
+        }
         setCodAction(null)
     }
 
@@ -2436,25 +2450,34 @@ function OrdersPage({
                                                 Colis prêt ✓
                                             </button>
                                         )}
-                                        {/* COD : encaissement cash */}
-                                        {FEATURES.cashOnDelivery && order.payment_method === 'cash' && (order.status === 'confirmed' || order.status === 'shipped') && (
-                                            <div className="flex items-center gap-2">
-                                                <input
-                                                    type="text"
-                                                    maxLength={6}
-                                                    placeholder="Code 6 car."
-                                                    value={codCodeInput[order.id] || ''}
-                                                    onChange={e => setCodCodeInput(prev => ({ ...prev, [order.id]: e.target.value.toUpperCase() }))}
-                                                    className="w-28 px-3 py-2 rounded-xl border border-amber-300 dark:border-amber-700 text-xs font-black uppercase tracking-widest text-center bg-amber-50 dark:bg-amber-900/20 text-amber-900 dark:text-amber-100 placeholder:text-amber-400 dark:placeholder:text-amber-500/70 focus:outline-none focus:ring-2 focus:ring-amber-400"
-                                                />
-                                                <button
-                                                    onClick={() => handleCollectCash(order.id)}
-                                                    disabled={!!codAction}
-                                                    className="bg-amber-500 text-white px-4 py-2.5 rounded-2xl font-black uppercase text-[10px] flex items-center gap-2 hover:bg-amber-600 transition-all disabled:opacity-50"
-                                                >
-                                                    {codAction === order.id + ':collect' ? <Loader2 size={12} className="animate-spin" /> : <Banknote size={12} />}
-                                                    Cash reçu
-                                                </button>
+                                        {/* Livraison : le client donne son code (tous modes de paiement) → commande livrée = vente réussie */}
+                                        {(order.status === 'confirmed' || order.status === 'shipped') && (order.has_delivery_code || (FEATURES.cashOnDelivery && order.payment_method === 'cash')) && (
+                                            <div className="flex w-full flex-col gap-1.5 sm:w-auto">
+                                                <div className="flex items-center gap-2">
+                                                    <input
+                                                        type="text"
+                                                        inputMode="text"
+                                                        autoCapitalize="characters"
+                                                        autoComplete="off"
+                                                        maxLength={6}
+                                                        placeholder="Code client"
+                                                        aria-label="Code de livraison donné par le client"
+                                                        value={codCodeInput[order.id] || ''}
+                                                        onChange={e => setCodCodeInput(prev => ({ ...prev, [order.id]: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') }))}
+                                                        className="w-28 px-3 py-2 rounded-xl border border-amber-300 dark:border-amber-700 text-xs font-black uppercase tracking-widest text-center bg-amber-50 dark:bg-amber-900/20 text-amber-900 dark:text-amber-100 placeholder:text-amber-400 placeholder:normal-case placeholder:tracking-normal dark:placeholder:text-amber-500/70 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                                                    />
+                                                    <button
+                                                        onClick={() => handleCollectCash(order.id)}
+                                                        disabled={!!codAction}
+                                                        className="bg-amber-500 text-white px-4 py-2.5 rounded-2xl font-black uppercase text-[10px] flex items-center gap-2 hover:bg-amber-600 transition-all disabled:opacity-50"
+                                                    >
+                                                        {codAction === order.id + ':collect' ? <Loader2 size={12} className="animate-spin" /> : order.payment_method === 'cash' ? <Banknote size={12} /> : <Check size={12} />}
+                                                        {order.payment_method === 'cash' ? 'Cash reçu · Livrée' : 'Livrée'}
+                                                    </button>
+                                                </div>
+                                                <p className="text-[10px] leading-snug text-slate-400">
+                                                    À la remise du colis, demandez au client son code de livraison : la vente compte pour vos badges.
+                                                </p>
                                             </div>
                                         )}
                                         {LABEL_STATUSES.includes(order.status) && (

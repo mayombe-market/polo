@@ -278,6 +278,9 @@ export async function createGuestOrder(input: GuestOrderInput): Promise<GuestOrd
         }
     }
 
+    // Code de livraison (preuve de remise du colis, affiché sur la page de suivi invité)
+    await supabase.rpc('generate_delivery_code', { p_order_id: order.id })
+
     const createdOrderId = order.id as string
     after(() => notifyVendorsNewOrder(createdOrderId).catch(err => console.error('[createGuestOrder] notifications vendeurs:', err)))
 

@@ -46,7 +46,7 @@ export default async function NoterPage({ params }: { params: Promise<{ token: s
             )}
             {ctx.state === 'not_ready' && (
                 <div className="rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 p-5">
-                    <p className="text-sm font-bold text-amber-800 dark:text-amber-300">Cette commande n’est pas encore confirmée par le vendeur. Revenez après la réception de votre colis.</p>
+                    <p className="text-sm font-bold text-amber-800 dark:text-amber-300">Vous pourrez noter dès que le vendeur aura validé la livraison : donnez-lui votre code de livraison quand vous recevez votre colis, puis revenez ici.</p>
                 </div>
             )}
             {ctx.state === 'open' && <RateOrderForm token={token} shopName={ctx.shopName} />}

@@ -17,7 +17,9 @@ interface TripleRatingModalProps {
 }
 
 export default function TripleRatingModal({ order, onClose, onComplete }: TripleRatingModalProps) {
-    const [step, setStep] = useState<'confirm' | 'rating' | 'thanks'>('confirm')
+    const [step, setStep] = useState<'confirm' | 'rating' | 'thanks'>(order?.client_confirmed ? 'rating' : 'confirm')
+    // Boutique notée : celle choisie, sinon la première de la commande (Mayombe Confiance : un avis par vendeur)
+    const sellerId: string | undefined = order?.rateSellerId || (order?.items || []).find((i: { seller_id?: string } | null) => i?.seller_id)?.seller_id
     const [currentCat, setCurrentCat] = useState(0)
     const [ratings, setRatings] = useState({ vendor: 0, delivery: 0, platform: 0 })
     const [selectedTags, setSelectedTags] = useState<Record<string, string[]>>({ vendor: [], delivery: [], platform: [] })
@@ -43,6 +45,7 @@ export default function TripleRatingModal({ order, onClose, onComplete }: Triple
         setLoading(true)
         const result = await submitRating({
             orderId: order.id,
+            sellerId,
             vendorRating: ratings.vendor || undefined,
             vendorTags: selectedTags.vendor,
             deliveryRating: ratings.delivery || undefined,
@@ -92,7 +95,7 @@ export default function TripleRatingModal({ order, onClose, onComplete }: Triple
                     </div>
 
                     <h2 className="text-[#F0ECE2] text-xl font-extrabold mb-1">Commande reçue ?</h2>
-                    <p className="text-gray-500 text-sm mb-1">Le livreur a marqué votre commande comme livrée.</p>
+                    <p className="text-gray-500 text-sm mb-1">Le vendeur a validé la livraison avec votre code.</p>
                     <p className="text-gray-600 text-xs mb-5">Confirmez que vous avez bien reçu votre colis.</p>
 
                     {/* Récap commande */}
@@ -115,14 +118,11 @@ export default function TripleRatingModal({ order, onClose, onComplete }: Triple
                         {loading ? <Loader2 className="animate-spin mx-auto" size={20} /> : '✅ Oui, j\'ai bien reçu ma commande'}
                     </button>
 
-                    <button onClick={onClose}
-                        className="w-full py-3.5 rounded-xl border border-red-500/20 text-red-400 text-sm font-semibold bg-transparent">
+                    <a href={`/litige/${order.id}`}
+                        className="block w-full py-3.5 rounded-xl border border-red-500/20 text-red-400 text-sm font-semibold bg-transparent no-underline">
                         ❌ Je n'ai pas reçu ma commande
-                    </button>
+                    </a>
 
-                    <p className="text-gray-600 text-[10px] mt-3">
-                        ⏱ Sans réponse de votre part, la livraison sera auto-confirmée sous 24h.
-                    </p>
                 </div>
             </div>
         )

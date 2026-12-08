@@ -107,7 +107,8 @@ export async function getVendorOrders() {
     }))
 
     // Le code de livraison est la preuve de remise du colis : il ne doit jamais être envoyé au vendeur
-    const withoutDeliveryCode = cleanOrders.map(({ delivery_code: _code, ...rest }) => rest)
+    // On indique seulement s'il existe (pour afficher la saisie « Code client »)
+    const withoutDeliveryCode = cleanOrders.map(({ delivery_code: code, ...rest }) => ({ ...rest, has_delivery_code: !!code }))
     return { orders: JSON.parse(JSON.stringify(withoutDeliveryCode)), vendorId: user.id }
 }
 
@@ -1136,8 +1137,10 @@ export async function createOrder(input: {
         }
     }
 
-    // ═══ COD : générer le code de livraison (synchrone pour l'afficher au client) ═══
-    if (input.payment_method === 'cash') {
+    // ═══ Code de livraison pour toutes les commandes (preuve de remise du colis) ═══
+    // Le client le donne au vendeur à la réception : la commande passe « livrée »
+    // et compte comme vente réussie (Mayombe Confiance).
+    {
         const { data: deliveryCode } = await supabase.rpc('generate_delivery_code', { p_order_id: order.id })
         if (deliveryCode) {
             Object.assign(order, { delivery_code: deliveryCode })

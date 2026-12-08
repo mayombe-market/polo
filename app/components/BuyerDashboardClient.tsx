@@ -36,6 +36,7 @@ import { getNotifications, markAsRead, markAllAsRead, getUnreadNotifCount } from
 import { useRealtime } from '@/hooks/useRealtime'
 import MessagesPanel from './MessagesPanel'
 import TripleRatingModal from '@/app/components/TripleRatingModal'
+import { getMyRatedKeys } from '@/app/actions/ratings'
 import BuyerPaymentNoticeModal from '@/app/components/BuyerPaymentNoticeModal'
 import { isBuyerPaymentNoticeType } from '@/lib/buyerPaymentNotice'
 import BecomeVendorCta from '@/app/components/BecomeVendorCta'
@@ -86,9 +87,19 @@ export default function BuyerDashboardClient({ user, profile: initialProfile }: 
     const [negotiations, setNegotiations] = useState<any[]>([])
     const [negotiationsFetchError, setNegotiationsFetchError] = useState<string | null>(null)
     const [ratingOrder, setRatingOrder] = useState<any | null>(null)
+    /** Boutiques déjà notées : `${orderId}:${sellerId}` (null = pas encore chargé). */
+    const [ratedKeys, setRatedKeys] = useState<Set<string> | null>(null)
     const [unreadMessages, setUnreadMessages] = useState(0)
     const [unreadNotifs, setUnreadNotifs] = useState(0)
     const [initialConvId, setInitialConvId] = useState<string | null>(null)
+
+    const deliveredIdsKey = orders.filter((o: any) => o.status === 'delivered').map((o: any) => o.id).join(',')
+    const refreshRatedKeys = useCallback(async () => {
+        const ids = deliveredIdsKey ? deliveredIdsKey.split(',') : []
+        if (ids.length === 0) { setRatedKeys(new Set()); return }
+        try { setRatedKeys(new Set(await getMyRatedKeys(ids))) } catch { /* non bloquant */ }
+    }, [deliveredIdsKey])
+    useEffect(() => { void refreshRatedKeys() }, [refreshRatedKeys])
 
     // Cart hook — `loading` / `error` viennent du provider (sync serveur) ; affichés dans `BuyerCart`.
     const { cart, total, itemCount, updateQuantity, removeFromCart, loading: cartLoading, error: cartError } = useCart()
@@ -564,6 +575,8 @@ export default function BuyerDashboardClient({ user, profile: initialProfile }: 
                     <BuyerOrders
                         orders={orders}
                         onConfirmReception={(order) => setRatingOrder(order)}
+                        ratedKeys={ratedKeys}
+                        userId={user?.id}
                         ordersBlockState={
                             !user?.id
                                 ? 'not_found'
@@ -622,6 +635,7 @@ export default function BuyerDashboardClient({ user, profile: initialProfile }: 
                     order={ratingOrder}
                     onClose={() => setRatingOrder(null)}
                     onComplete={async () => {
+                        void refreshRatedKeys()
                         if (!user?.id) return
                         try {
                             const rows = await withRetry(async () => {
@@ -871,6 +885,8 @@ function BuyerHome({
 function BuyerOrders({
     orders,
     onConfirmReception,
+    ratedKeys = null,
+    userId,
     ordersBlockState = 'ready',
     ordersBlockMessage = '',
     onRetryOrders,
@@ -878,6 +894,8 @@ function BuyerOrders({
 }: {
     orders: any[]
     onConfirmReception: (order: any) => void
+    ratedKeys?: Set<string> | null
+    userId?: string
     ordersBlockState?: 'loading' | 'ready' | 'error' | 'not_found'
     ordersBlockMessage?: string
     onRetryOrders?: () => void
@@ -1070,11 +1088,31 @@ function BuyerOrders({
                                         </button>
                                     </div>
                                 )}
-                                {order.status === 'delivered' && order.client_confirmed && (
-                                    <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
-                                        <p className="text-[10px] font-black uppercase text-green-600 text-center">✅ Réception confirmée</p>
-                                    </div>
-                                )}
+                                {order.status === 'delivered' && order.client_confirmed && (() => {
+                                    const sellers = [...new Set((order.items || []).map((i: any) => i?.seller_id).filter((id: any) => id && id !== userId))] as string[]
+                                    const toRate = ratedKeys ? sellers.filter(id => !ratedKeys.has(`${order.id}:${id}`)) : []
+                                    return (
+                                        <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                                            {toRate.map(sellerId => (
+                                                <button
+                                                    key={sellerId}
+                                                    onClick={() => onConfirmReception({ ...order, rateSellerId: sellerId })}
+                                                    className="w-full bg-amber-500 text-white px-6 py-3 rounded-2xl font-black uppercase text-[10px] flex items-center justify-center gap-2 hover:bg-amber-600 transition-all"
+                                                >
+                                                    ⭐ Donner mon avis
+                                                    {sellers.length > 1 && (
+                                                        <span className="normal-case font-bold opacity-90">
+                                                            · {(order.items || []).find((i: any) => i?.seller_id === sellerId)?.name || 'boutique'}
+                                                        </span>
+                                                    )}
+                                                </button>
+                                            ))}
+                                            <p className="text-[10px] font-black uppercase text-green-600 text-center">
+                                                {ratedKeys && toRate.length === 0 && sellers.length > 0 ? '✅ Livrée · avis envoyé, merci !' : '✅ Réception confirmée'}
+                                            </p>
+                                        </div>
+                                    )
+                                })()}
 
                                 {/* Bouton litige */}
                                 {['delivered', 'confirmed', 'processing', 'shipped', 'picked_up'].includes(order.status) && (

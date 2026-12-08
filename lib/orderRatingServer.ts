@@ -5,8 +5,8 @@ import { verifyRatingToken } from '@/lib/orderRatingLink'
 import { RATING_CATEGORIES } from '@/lib/ratingCategories'
 import { formatOrderNumber } from '@/lib/formatOrderNumber'
 
-/** Statuts où le client a payé / la commande est en cours ou livrée : on peut noter */
-const RATEABLE_STATUSES = ['confirmed', 'shipped', 'picked_up', 'delivered']
+/** Mayombe Confiance : on ne note qu'une commande livrée (code de livraison saisi par le vendeur). */
+const RATEABLE_STATUSES = ['delivered']
 
 function svc() {
     return createClient(
@@ -38,7 +38,9 @@ export async function getRatingContext(token: string): Promise<RatingContext> {
         : { data: [] as Array<{ shop_name: string | null; store_name: string | null; full_name: string | null }> }
     const shopName = (sellers || []).map(s => s.shop_name || s.store_name || s.full_name).filter(Boolean).join(' & ') || 'votre vendeur'
 
-    const { data: existing } = await db.from('ratings').select('id').eq('order_id', orderId).maybeSingle()
+    const { data: existingRows } = await db.from('ratings').select('seller_id').eq('order_id', orderId)
+    const rated = new Set((existingRows || []).map(r => r.seller_id))
+    const existing = sellerIds.length > 0 ? sellerIds.every(id => rated.has(id)) : (existingRows || []).length > 0
     const base = {
         orderNumber: formatOrderNumber(order),
         shopName,
@@ -79,23 +81,35 @@ export async function submitRatingWithToken(token: string, input: RatingInput): 
     const db = svc()
     const { data: order } = await db
         .from('orders')
-        .select('id, status, user_id, client_confirmed')
+        .select('id, status, user_id, client_confirmed, items')
         .eq('id', orderId)
         .maybeSingle()
     if (!order) return { error: 'Commande introuvable.' }
-    if (!RATEABLE_STATUSES.includes(order.status)) return { error: 'Cette commande n’est pas encore confirmée.' }
+    if (!RATEABLE_STATUSES.includes(order.status)) return { error: 'Vous pourrez noter dès que le vendeur aura validé la livraison avec votre code.' }
 
-    const { error } = await db.from('ratings').insert({
-        order_id: orderId,
-        user_id: order.user_id,
-        vendor_rating: input.vendorRating || null,
-        vendor_tags: cleanTags('vendor', input.vendorTags),
-        delivery_rating: input.deliveryRating || null,
-        delivery_tags: cleanTags('delivery', input.deliveryTags),
-        platform_rating: input.platformRating || null,
-        platform_tags: cleanTags('platform', input.platformTags),
-        comment,
-    })
+    // Un avis par vendeur de la commande (le formulaire de l'étiquette note la ou les boutiques ensemble)
+    const sellerIds = [...new Set(((order.items || []) as Array<{ seller_id?: string }>).map(i => i.seller_id).filter(Boolean))] as string[]
+    const { data: existingRows } = await db.from('ratings').select('seller_id').eq('order_id', orderId)
+    const rated = new Set((existingRows || []).map(r => r.seller_id))
+    const toRate = sellerIds.filter(id => !rated.has(id) && id !== order.user_id)
+    if (toRate.length === 0) return { error: 'Un avis a déjà été laissé pour cette commande. Merci !' }
+    const firstForOrder = (existingRows || []).length === 0
+
+    const { error } = await db.from('ratings').insert(toRate.map((sellerId, i) => {
+        const withShared = firstForOrder && i === 0
+        return {
+            order_id: orderId,
+            user_id: order.user_id,
+            seller_id: sellerId,
+            vendor_rating: input.vendorRating || null,
+            vendor_tags: cleanTags('vendor', input.vendorTags),
+            delivery_rating: withShared ? input.deliveryRating || null : null,
+            delivery_tags: withShared ? cleanTags('delivery', input.deliveryTags) : [],
+            platform_rating: withShared ? input.platformRating || null : null,
+            platform_tags: withShared ? cleanTags('platform', input.platformTags) : [],
+            comment,
+        }
+    }))
     if (error) {
         if (error.code === '23505') return { error: 'Un avis a déjà été laissé pour cette commande. Merci !' }
         if (error.code === '23502') return { error: 'Les avis sans compte client seront bientôt disponibles. Merci de votre patience !' }
@@ -109,8 +123,8 @@ export async function submitRatingWithToken(token: string, input: RatingInput): 
             .eq('id', orderId)
     }
 
-    // Même récompense que la notation depuis l'espace client (500 points) pour les clients avec compte
-    if (order.user_id) {
+    // Même récompense que la notation depuis l'espace client (500 points, une fois par commande)
+    if (order.user_id && firstForOrder) {
         const { data: profile } = await db.from('profiles').select('loyalty_points').eq('id', order.user_id).maybeSingle()
         const current = profile?.loyalty_points || 0
         await db.from('profiles').update({ loyalty_points: current + 500 }).eq('id', order.user_id).eq('loyalty_points', current)

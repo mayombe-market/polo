@@ -6,6 +6,7 @@ import { computeVendorBadges, BADGE_DEFINITIONS, type VendorBadge } from '@/lib/
 import { getVendorResponsiveness } from '@/app/actions/vendorResponsiveness'
 import type { ResponsivenessSummary } from '@/lib/vendorResponsiveness'
 import { Star, TrendingUp, Users, ShoppingBag, Award, ChevronRight, Lightbulb } from 'lucide-react'
+import VendorReviewCard from './VendorReviewCard'
 
 interface ReputationStats {
     averageRating: number
@@ -66,7 +67,7 @@ export default function VendorReputationDashboard({ profile, followerCount }: { 
                 const reviews: any[] = reviewsData || []
                 getVendorResponsiveness(profile.id).then(setResponsiveness).catch(() => {})
 
-                const ratings = reviews.map((r: any) => r.vendor_rating).filter((r: any) => typeof r === 'number' && r > 0)
+                const ratings = reviews.map((r: any) => r.rating ?? r.vendor_rating).filter((r: any) => typeof r === 'number' && r > 0)
                 const avg = ratings.length > 0 ? parseFloat((ratings.reduce((s: number, r: number) => s + r, 0) / ratings.length).toFixed(1)) : 0
 
                 setStats({
@@ -75,7 +76,7 @@ export default function VendorReputationDashboard({ profile, followerCount }: { 
                     followerCount,
                     confirmedSales: profile?.confirmed_sales_count ?? 0,
                 })
-                setRecentReviews(reviews.slice(0, 5))
+                setRecentReviews(reviews.slice(0, 10))
             } finally {
                 setLoading(false)
             }
@@ -213,22 +214,12 @@ export default function VendorReputationDashboard({ profile, followerCount }: { 
                         <Star size={16} className="text-amber-500" />
                         <span className="text-sm font-bold dark:text-white">Derniers avis reçus</span>
                     </div>
-                    <div className="space-y-3">
-                        {recentReviews.map((review: any, i: number) => (
-                            <div key={i} className="flex items-start gap-3 py-2 border-b border-slate-50 dark:border-slate-800 last:border-0">
-                                <div className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center flex-shrink-0 text-xs font-bold text-slate-600 dark:text-slate-300">
-                                    {(review.user_name || 'A')[0].toUpperCase()}
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <p className="text-xs font-bold dark:text-white truncate">{review.user_name || 'Acheteur anonyme'}</p>
-                                        <span className="text-xs text-amber-500 flex-shrink-0">{'★'.repeat(Math.round(review.vendor_rating || 0))}</span>
-                                    </div>
-                                    {review.comment && (
-                                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mt-0.5 line-clamp-2">{review.comment}</p>
-                                    )}
-                                </div>
-                            </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
+                        Les avis viennent de clients qui ont reçu leur commande. Répondez à chacun, même aux critiques : les acheteurs lisent vos réponses.
+                    </p>
+                    <div>
+                        {recentReviews.map((review: any) => (
+                            <VendorReviewCard key={review.id} review={review} />
                         ))}
                     </div>
                     <a

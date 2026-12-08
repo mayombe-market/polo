@@ -66,6 +66,16 @@ export default function LegalVendorTermsPage() {
                     title: 'Suspension et résiliation',
                     paragraphs: [LOREM, LOREM_2],
                 },
+                {
+                    id: 'section-9',
+                    number: 9,
+                    title: 'Avis des clients',
+                    paragraphs: [
+                        "En utilisant Mayombe Market, le vendeur accepte que les clients ayant effectué des achats puissent publier des évaluations et commentaires authentiques concernant leur expérience. Les avis constituent un élément public de sa réputation sur la plateforme.",
+                        "Le vendeur peut répondre publiquement à un avis. Il ne peut ni supprimer un avis, ni modifier la note d'un client, ni empêcher la publication d'un avis légitime. Il est interdit de publier de faux avis sur sa propre boutique ou de proposer un avantage à un client en échange de la suppression d'un avis négatif.",
+                        "Un avis abusif, diffamatoire ou frauduleux peut être signalé. Seule l'équipe Mayombe Market peut procéder à une modération justifiée ; chaque décision est conservée dans un historique.",
+                    ],
+                },
             ]}
         />
     )

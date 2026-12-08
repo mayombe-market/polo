@@ -15,12 +15,13 @@ function table(name: 'orders' | 'ratings' | 'profiles') {
         eq: (c: string, v: unknown) => { filters.push(r => r[c] === v); return api },
         in: (c: string, v: unknown[]) => { filters.push(r => v.includes(r[c])); return api },
         update: (p: Row) => { patch = p; return api },
-        insert: async (row: Row) => {
+        insert: async (input: Row | Row[]) => {
+            const rows = Array.isArray(input) ? input : [input]
             if (name === 'ratings') {
-                if (db.ratings.some(r => r.order_id === row.order_id)) return { error: { code: '23505' } }
-                if (!row.user_id) return { error: { code: '23502' } }
+                // Un avis par commande ET par vendeur (index ratings_order_seller_uniq)
+                if (rows.some(row => db.ratings.some(r => r.order_id === row.order_id && r.seller_id === row.seller_id))) return { error: { code: '23505' } }
             }
-            db[name].push(row); return { error: null }
+            db[name].push(...rows); return { error: null }
         },
         maybeSingle: async () => ({ data: db[name].find(r => filters.every(f => f(r))) ?? null }),
         single: async () => ({ data: db[name].find(r => filters.every(f => f(r))) ?? null }),
@@ -72,7 +73,15 @@ describe('lien de notation signé', () => {
 })
 
 describe('page « Noter ma commande »', () => {
-    it('ouverte pour une commande confirmée, avec la boutique et le prénom', async () => {
+    // Mayombe Confiance : on ne note qu'une commande livrée (code de livraison saisi)
+    beforeEach(() => { db.orders[0].status = 'delivered' })
+    it('fermée tant que la livraison n’est pas validée par le code', async () => {
+        db.orders[0].status = 'shipped'
+        expect((await getRatingContext(ratingToken(O1))).state).toBe('not_ready')
+        expect(await submitRatingWithToken(ratingToken(O1), { vendorRating: 5 })).toHaveProperty('error')
+        expect(db.ratings).toHaveLength(0)
+    })
+    it('ouverte pour une commande livrée, avec la boutique et le prénom', async () => {
         expect(await getRatingContext(ratingToken(O1))).toMatchObject({ state: 'open', shopName: 'Élégance Congo', firstName: 'Christelle', orderNumber: 'MM-261024-0079' })
     })
     it('fermée tant que la commande n’est pas confirmée', async () => {
@@ -84,7 +93,7 @@ describe('page « Noter ma commande »', () => {
     it('enregistre l’avis, confirme la réception, donne 500 points', async () => {
         const res = await submitRatingWithToken(ratingToken(O1), { vendorRating: 5, vendorTags: ['Bien emballé', 'tag inventé'], comment: ' Super ' })
         expect(res).toEqual({ success: true })
-        expect(db.ratings[0]).toMatchObject({ order_id: O1, user_id: 'buyer1', vendor_rating: 5, vendor_tags: ['Bien emballé'], comment: 'Super' })
+        expect(db.ratings[0]).toMatchObject({ order_id: O1, user_id: 'buyer1', seller_id: 'v1', vendor_rating: 5, vendor_tags: ['Bien emballé'], comment: 'Super' })
         expect(db.orders[0].client_confirmed).toBe(true)
         expect(db.profiles[1].loyalty_points).toBe(600)
         expect((await getRatingContext(ratingToken(O1))).state).toBe('already_rated')
@@ -97,9 +106,11 @@ describe('page « Noter ma commande »', () => {
         expect(await submitRatingWithToken(ratingToken(O1), { vendorRating: 7 })).toEqual({ error: 'Les notes doivent être entre 1 et 5.' })
         expect(await submitRatingWithToken(ratingToken(O1), {})).toEqual({ error: 'Donnez au moins une note.' })
     })
-    it('client sans compte avant la migration : message clair', async () => {
+    it('client sans compte : avis enregistré, sans points de fidélité', async () => {
         db.orders[0].user_id = null
-        expect(await submitRatingWithToken(ratingToken(O1), { vendorRating: 4 })).toEqual({ error: 'Les avis sans compte client seront bientôt disponibles. Merci de votre patience !' })
+        expect(await submitRatingWithToken(ratingToken(O1), { vendorRating: 4 })).toEqual({ success: true })
+        expect(db.ratings[0]).toMatchObject({ user_id: null, seller_id: 'v1', vendor_rating: 4 })
+        expect(db.profiles[1].loyalty_points).toBe(100)
     })
 })
 

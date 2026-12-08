@@ -190,11 +190,13 @@ export async function rejectCodOrder(orderId: string): Promise<{ success: true }
     return { success: true }
 }
 
-// ─── Vendeur/livreur : confirmer encaissement + livraison via code ─────────────
-// Seul le vendeur ou un admin peut appeler cette fonction.
-// Le client ne peut PAS confirmer lui-même (sécurité RLS + vérification rôle).
+// ─── Vendeur : confirmer la livraison avec le code du client ───────────────────
+// Valable pour tous les modes de paiement (Mobile Money, Airtel, espèces).
+// Le client donne son code à la réception du colis : la commande passe « livrée »
+// et compte comme vente réussie (Mayombe Confiance). Seul le vendeur concerné ou
+// un admin peut l'appeler ; le client ne peut pas se valider lui-même.
 
-export async function collectCodCash(
+export async function confirmDeliveryWithCode(
     orderId: string,
     deliveryCode: string
 ): Promise<{ success: true } | { error: string }> {
@@ -212,57 +214,72 @@ export async function collectCodCash(
         return { error: 'Non autorisé' }
     }
 
-    // Vérifier que la commande est bien à livraison COD (cash)
-    const { data: order } = await supabase
+    const code = String(deliveryCode || '').trim().toUpperCase()
+    if (!/^[A-Z0-9]{6}$/.test(code)) return { error: 'Le code de livraison fait 6 caractères.' }
+
+    const { data: order } = await svc()
         .from('orders')
-        .select('payment_method, status, items, user_id')
+        .select('payment_method, status, items, user_id, order_type')
         .eq('id', orderId)
-        .single()
+        .maybeSingle()
 
     if (!order) return { error: 'Commande introuvable' }
-    if (order.payment_method !== 'cash') return { error: 'Cette commande n\'est pas un paiement à la livraison' }
+    if (order.order_type && order.order_type !== 'product') return { error: 'Commande invalide' }
     if (!['confirmed', 'shipped'].includes(order.status)) {
-        return { error: `Statut invalide pour l'encaissement : "${order.status}"` }
+        return {
+            error: order.status === 'delivered'
+                ? 'Cette commande est déjà livrée.'
+                : 'Le paiement doit d’abord être confirmé avant la livraison.',
+        }
     }
 
-    // Vérification rôle vendor : doit avoir des articles dans la commande
+    // Le vendeur doit avoir des articles dans la commande
     if (profile?.role === 'vendor') {
-        const hasItems = (order.items || []).some((i: any) => i?.seller_id === user.id)
+        const hasItems = ((order.items || []) as Array<{ seller_id?: string } | null>).some(i => i?.seller_id === user.id)
         if (!hasItems) return { error: 'Non autorisé : pas d\'articles de votre boutique' }
     }
 
-    // Vérifier et consommer le code (SECURITY DEFINER — client ne peut pas l'appeler)
+    // Vérifier et consommer le code (SECURITY DEFINER — le client ne peut pas l'appeler)
     const { data: codeOk, error: rpcErr } = await svc().rpc('consume_delivery_code', {
         p_order_id: orderId,
-        p_code: deliveryCode.trim().toUpperCase(),
+        p_code: code,
     })
 
-    if (rpcErr) return { error: rpcErr.message }
+    if (rpcErr) return { error: 'Vérification du code impossible. Réessayez.' }
     if (!codeOk) return { error: 'Code de livraison incorrect ou déjà utilisé.' }
 
     // Livrée : heure de livraison + code utilisé (le RPC efface delivery_code ; traçabilité admin)
     const deliveredUpdate = { status: 'delivered', delivered_at: new Date().toISOString() }
     const { error: traceError } = await svc()
         .from('orders')
-        .update({ ...deliveredUpdate, delivery_code_used: deliveryCode.trim().toUpperCase() })
+        .update({ ...deliveredUpdate, delivery_code_used: code })
         .eq('id', orderId)
     if (traceError) {
         // Colonne delivery_code_used absente tant que supabase-migration-delivery-code-trace.sql n'est pas appliqué
         await svc().from('orders').update(deliveredUpdate).eq('id', orderId)
     }
 
-    // Notifier l'acheteur
+    // Notifier l'acheteur et l'inviter à donner son avis
     if (order.user_id) {
+        const isCash = order.payment_method === 'cash'
         createNotification(
             order.user_id,
             'order_delivered',
-            'Commande livrée — Paiement encaissé',
-            'Votre commande a été livrée et le paiement a bien été encaissé. Merci !',
+            isCash ? 'Commande livrée — Paiement encaissé' : 'Commande livrée',
+            'Votre commande a bien été livrée. Donnez votre avis sur le vendeur : cela aide les autres clients !',
             '/account/dashboard?tab=orders',
-            `${orderId}:cod_collected`
+            `${orderId}:delivered`
         ).catch(() => {})
     }
 
     revalidatePath('/vendor/dashboard')
     return { success: true }
+}
+
+/** Ancien nom (paiement à la livraison) — même vérification par code. */
+export async function collectCodCash(
+    orderId: string,
+    deliveryCode: string
+): Promise<{ success: true } | { error: string }> {
+    return confirmDeliveryWithCode(orderId, deliveryCode)
 }

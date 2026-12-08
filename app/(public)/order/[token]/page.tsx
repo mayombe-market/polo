@@ -81,10 +81,15 @@ export default async function GuestOrderTrackingPage({ params }: { params: Promi
                         <span className="text-xs text-stone-500 font-medium">Réf. commande</span>
                         <span className="text-xs font-mono font-bold text-stone-700 break-all">{order.id.slice(0, 8).toUpperCase()}</span>
                     </div>
-                    {order.delivery_code && (
-                        <div className="mt-2 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 flex items-center justify-between">
-                            <span className="text-xs text-amber-700 font-medium">Code de livraison</span>
-                            <span className="text-base font-mono font-black text-amber-700">{order.delivery_code}</span>
+                    {order.delivery_code && !['delivered', 'cancelled', 'rejected'].includes(order.status) && (
+                        <div className="mt-2 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                            <div className="flex items-center justify-between">
+                                <span className="text-xs text-amber-700 font-medium">Code de livraison</span>
+                                <span className="text-base font-mono font-black text-amber-700">{order.delivery_code}</span>
+                            </div>
+                            <p className="mt-1 text-[11px] leading-snug text-amber-700/80">
+                                Donnez ce code au vendeur seulement quand vous avez votre colis en main.
+                            </p>
                         </div>
                     )}
                 </div>

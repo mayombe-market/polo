@@ -69,6 +69,20 @@ const conditions = [
     ],
     note: null,
   },
+  {
+    id: "avis",
+    number: "06",
+    title: "Accepter les avis des clients",
+    color: "#10B981",
+    items: [
+      "Les clients qui ont reçu leur commande peuvent publier une note et un commentaire authentiques",
+      "Les avis font partie de votre réputation publique : ils ne peuvent être ni supprimés, ni modifiés, ni cachés par le vendeur",
+      "Vous pouvez répondre publiquement à chaque avis, y compris aux critiques",
+      "Interdit : publier de faux avis sur sa boutique ou offrir un avantage contre la suppression d'un avis négatif",
+      "Un avis abusif ou frauduleux peut être signalé : seule l'équipe Mayombe Market peut le modérer",
+    ],
+    note: "En utilisant Mayombe Market, le vendeur accepte que les clients ayant effectué des achats puissent publier des évaluations et commentaires authentiques concernant leur expérience. Les avis constituent un élément public de sa réputation sur la plateforme.",
+  },
 ];
 
 export default function ConditionsVendeursPage() {

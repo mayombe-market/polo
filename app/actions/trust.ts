@@ -5,7 +5,7 @@ import { createClient } from '@supabase/supabase-js'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { createNotification } from './notifications'
-import { normalizeTrustStats, type TrustStats } from '@/lib/trustBadges'
+import { meetEligibility, normalizeTrustStats, TRUST_THRESHOLDS, type MeetEligibility, type TrustStats } from '@/lib/trustBadges'
 
 /**
  * Mayombe Confiance — actions du vendeur.
@@ -46,6 +46,8 @@ export type TrustOverview = {
     verified: boolean
     verificationStatus: string | null
     stats: TrustStats
+    /** Demande de rencontre possible ? (10 ventes réussies + 1 mois) */
+    meet: MeetEligibility
     /** Demande en cours (en attente / rendez-vous fixé), sinon la dernière traitée. */
     request: MeetRequest | null
 }
@@ -55,7 +57,7 @@ export async function getMyTrustOverview(): Promise<TrustOverview | { error: str
     if (!uid) return { error: 'Non connecté' }
     const db = svc()
     const [{ data: profile }, { data: statsRows }, { data: requests }] = await Promise.all([
-        db.from('profiles').select('role, verification_status').eq('id', uid).maybeSingle(),
+        db.from('profiles').select('role, verification_status, created_at').eq('id', uid).maybeSingle(),
         db.rpc('get_vendor_trust_stats', { p_seller_ids: [uid] }),
         db.from('vendor_trust_requests')
             .select('id, created_at, mode, status, scheduled_at, admin_note, handled_at')
@@ -66,10 +68,12 @@ export async function getMyTrustOverview(): Promise<TrustOverview | { error: str
     if (!profile || (profile.role !== 'vendor' && profile.role !== 'admin')) return { error: 'Réservé aux vendeurs' }
     const list = (requests || []) as MeetRequest[]
     const open = list.find(r => r.status === 'pending' || r.status === 'scheduled')
+    const stats = normalizeTrustStats(Array.isArray(statsRows) ? statsRows[0] : null)
     return {
         verified: profile.verification_status === 'verified',
         verificationStatus: profile.verification_status ?? null,
-        stats: normalizeTrustStats(Array.isArray(statsRows) ? statsRows[0] : null),
+        stats,
+        meet: meetEligibility({ completedSales: stats.completed_sales, accountCreatedAt: profile.created_at }),
         request: open ?? list[0] ?? null,
     }
 }
@@ -83,10 +87,18 @@ export async function requestMeeting(input: { mode: 'in_person' | 'video'; note?
     const db = svc()
     const { data: profile } = await db
         .from('profiles')
-        .select('role, shop_name, store_name, full_name, city')
+        .select('role, shop_name, store_name, full_name, city, created_at')
         .eq('id', uid)
         .maybeSingle()
     if (profile?.role !== 'vendor') return { error: 'Réservé aux vendeurs' }
+
+    // Règle : 10 ventes réussies ET 1 mois d'ancienneté (vérifié côté serveur)
+    const { data: statsRows } = await db.rpc('get_vendor_trust_stats', { p_seller_ids: [uid] })
+    const stats = normalizeTrustStats(Array.isArray(statsRows) ? statsRows[0] : null)
+    const elig = meetEligibility({ completedSales: stats.completed_sales, accountCreatedAt: profile.created_at })
+    if (!elig.eligible) {
+        return { error: `La rencontre se demande après ${TRUST_THRESHOLDS.meetMinSales} ventes réussies et 1 mois sur Mayombe Market.` }
+    }
 
     const { data: active } = await db
         .from('vendor_trust_badges')

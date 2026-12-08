@@ -65,6 +65,7 @@ import VendorPaymentConfirmations from '@/app/components/VendorPaymentConfirmati
 import { uploadImage, uploadImages } from '@/lib/uploadImage'
 import ProductPhotosEditor, { newPhotoKey, type EditablePhoto } from '@/app/components/ProductPhotosEditor'
 import VendorAnalyticsDashboard from '@/app/components/VendorAnalyticsDashboard'
+import VendorGoals from './VendorGoals'
 import VendorReputationDashboard from '@/app/components/VendorReputationDashboard'
 import { formatNumber } from '@/lib/formatNumber'
 
@@ -854,6 +855,7 @@ export default function DashboardClient({ products: initialProducts, profile, us
                 <div className="md:hidden fixed bottom-14 inset-x-0 z-50 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 grid grid-cols-3 gap-1 p-3 shadow-xl">
                     {([
                         { id: 'shop' as Page,         label: 'Ma boutique',  icon: Store },
+                        { id: 'reputation' as Page,   label: 'Confiance',    icon: Award },
                         { id: 'stats' as Page,        label: 'Statistiques', icon: BarChart3 },
                         { id: 'wallet' as Page,       label: 'Paiements',    icon: Banknote },
                         { id: 'verification' as Page, label: 'Vérification', icon: Shield },
@@ -1687,6 +1689,9 @@ function DashboardHome({ user, profile, orders, followerCount, totalRevenue, tot
                     {copied ? 'Copié !' : 'Copier le lien'}
                 </button>
             </div>
+
+            {/* Mes objectifs : badges Mayombe Confiance */}
+            <VendorGoals onOpenBadges={() => onNavigate('reputation')} />
 
             {/* Stats grid */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

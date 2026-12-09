@@ -208,15 +208,7 @@ export default function AdminDashboard() {
                 </div>
 
                 {/* ═══ KPIs ENRICHIS ═══ */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <Link href="/admin/hotels" className="group bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-amber-200 dark:hover:border-amber-800/40 transition-all no-underline">
-                        <div className="flex items-center justify-between mb-2">
-                            <span className="text-xl">🏨</span>
-                            <ArrowRight size={14} className="text-slate-300 group-hover:text-amber-500 group-hover:translate-x-0.5 transition-all" />
-                        </div>
-                        <p className="text-2xl font-black italic tracking-tighter text-amber-500">{stats.totalHotels}</p>
-                        <p className="text-[9px] font-black uppercase text-slate-400 tracking-widest mt-1">Hôtels inscrits</p>
-                    </Link>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Link href="/admin/reviews" className="group bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-yellow-200 dark:hover:border-yellow-800/40 transition-all no-underline">
                         <div className="flex items-center justify-between mb-2">
                             <Star size={18} className="text-yellow-400" />

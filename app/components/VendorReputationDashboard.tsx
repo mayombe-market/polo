@@ -64,6 +64,7 @@ export default function VendorReputationDashboard({
     const answered = reviews.filter(r => r.vendor_reply)
     const req = overview?.request ?? null
     const openReq = req && (req.status === 'pending' || req.status === 'scheduled') ? req : null
+    const meet = overview?.meet ?? null
 
     const sendRequest = async () => {
         if (!mode) return
@@ -108,6 +109,13 @@ export default function VendorReputationDashboard({
                 ? `${stats.review_count}/${TRUST_THRESHOLDS.excellenceMinReviews} avis — encore ${reviewsLeft} avis${stats.review_count > 0 ? ` (note actuelle ${stats.average_rating.toFixed(1)}/5)` : ''}.`
                 : `Note actuelle ${stats.average_rating.toFixed(1)}/5 : il faut au moins 4,5/5.`
             return { ratio, text }
+        }
+        if (id === 'met' && !earned.has('met') && meet && !meet.eligible) {
+            const ratio = Math.min(1, stats.completed_sales / TRUST_THRESHOLDS.meetMinSales)
+            const parts: string[] = []
+            if (meet.salesRemaining > 0) parts.push(`encore ${plural(meet.salesRemaining, 'vente')} réussie${meet.salesRemaining > 1 ? 's' : ''}`)
+            if (meet.daysRemaining > 0) parts.push(`encore ${plural(meet.daysRemaining, 'jour')} d’ancienneté`)
+            return { ratio, text: `${Math.min(stats.completed_sales, TRUST_THRESHOLDS.meetMinSales)}/${TRUST_THRESHOLDS.meetMinSales} ventes — ${parts.join(' et ')} avant de pouvoir demander la rencontre.` }
         }
         return null
     }
@@ -192,14 +200,14 @@ export default function VendorReputationDashboard({
                                     )}
 
                                     {/* Rencontre : demande gratuite */}
-                                    {def.id === 'met' && !has && (
+                                    {def.id === 'met' && !has && (openReq || meet?.eligible) && (
                                         <div className="mt-3">
                                             {openReq ? (
                                                 <div className="rounded-xl bg-sky-50 p-3 text-xs text-sky-800 dark:bg-sky-500/10 dark:text-sky-200">
                                                     <p className="flex items-center gap-1.5 font-bold">
                                                         <Clock size={13} />
                                                         {openReq.status === 'scheduled'
-                                                            ? `Rendez-vous fixé ${MEET_MODE_LABEL[openReq.mode]}${openReq.scheduled_at ? ` le ${fmtDate(openReq.scheduled_at)}` : ''}`
+                                                            ? `Rencontre acceptée (${MEET_MODE_LABEL[openReq.mode]})${openReq.scheduled_at ? ` : rendez-vous le ${fmtDate(openReq.scheduled_at)}` : ' : l’équipe vous appelle pour fixer le jour'}`
                                                             : `Demande envoyée (${MEET_MODE_LABEL[openReq.mode]}) — l’équipe va vous contacter`}
                                                     </p>
                                                     {openReq.admin_note && <p className="mt-1">{openReq.admin_note}</p>}

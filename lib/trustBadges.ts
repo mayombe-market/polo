@@ -3,7 +3,8 @@
  *
  * Les badges sont GRATUITS : ils ne s'achètent pas, ils se méritent.
  * - Identité vérifiée      : vérification existante (profiles.verification_status = 'verified')
- * - Rencontré par Mayombe  : attribué par l'admin après une rencontre en personne ou un appel vidéo
+ * - Rencontré par Mayombe  : attribué par l'admin après une rencontre en personne ou un appel vidéo.
+ *                            Demande possible à partir de 10 ventes réussies ET 1 mois d'ancienneté.
  * - 5 ventes réussies      : automatique
  * - Vendeur expérimenté    : automatique (plus de 20 ventes, soit 21 et +)
  * - Excellence client      : automatique (au moins 10 avis, note moyenne ≥ 4,5/5)
@@ -20,6 +21,10 @@ export const TRUST_THRESHOLDS = {
     salesExperienced: 21,
     excellenceMinReviews: 10,
     excellenceMinRating: 4.5,
+    /** Rencontre : demande possible à partir de ce nombre de ventes réussies… */
+    meetMinSales: 10,
+    /** … et de cette ancienneté du compte (jours). */
+    meetMinDays: 30,
 } as const
 
 export type TrustBadgeId = 'verified' | 'met' | 'sales_5' | 'sales_21' | 'excellence'
@@ -65,7 +70,7 @@ export const TRUST_BADGES: TrustBadgeDef[] = [
         id: 'met',
         label: 'Rencontré par Mayombe',
         meaning: 'L’équipe Mayombe a rencontré ce vendeur, en personne ou en appel vidéo, et a vu son activité.',
-        howTo: 'Demandez une rencontre (en personne ou en vidéo) : l’équipe vous contacte pour fixer un rendez-vous.',
+        howTo: `Après ${TRUST_THRESHOLDS.meetMinSales} ventes réussies et 1 mois sur Mayombe Market, demandez une rencontre (en personne ou en appel vidéo) : l’équipe vous contacte pour fixer un rendez-vous.`,
         automatic: false,
         tone: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-500/10 dark:text-sky-300 dark:border-sky-500/30',
     },
@@ -142,3 +147,38 @@ export const MEET_MODE_LABEL: Record<'in_person' | 'video', string> = {
     in_person: 'en personne',
     video: 'en appel vidéo',
 }
+
+const DAY_MS = 86_400_000
+
+export type MeetEligibility = {
+    eligible: boolean
+    salesRemaining: number
+    daysRemaining: number
+}
+
+/** Le vendeur peut-il demander une rencontre ? (10 ventes réussies ET 1 mois d'ancienneté) */
+export function meetEligibility(input: { completedSales: number; accountCreatedAt: string | null | undefined; now?: number }): MeetEligibility {
+    const t = TRUST_THRESHOLDS
+    const now = input.now ?? Date.now()
+    const created = input.accountCreatedAt ? Date.parse(input.accountCreatedAt) : NaN
+    const ageDays = Number.isFinite(created) ? Math.floor((now - created) / DAY_MS) : 0
+    const salesRemaining = Math.max(0, t.meetMinSales - input.completedSales)
+    const daysRemaining = Math.max(0, t.meetMinDays - ageDays)
+    return { eligible: salesRemaining === 0 && daysRemaining === 0, salesRemaining, daysRemaining }
+}
+
+/** Pourquoi les badges comptent (section « Mes objectifs » + guide). */
+export const TRUST_WHY = [
+    'Les clients achètent plus facilement à un vendeur qui a des badges : ils savent qu’il est sérieux.',
+    'Vos badges s’affichent sur votre boutique et sur chacun de vos produits.',
+    'Ils sont gratuits : ils ne s’achètent pas, ils se méritent.',
+]
+
+/** Conseils concrets pour avancer vers les badges. */
+export const TRUST_TIPS = [
+    { title: 'Publiez plus de produits', text: 'Plus vous avez de produits en ligne, avec de belles photos et un prix clair, plus vous êtes vu.' },
+    { title: 'Partagez votre boutique', text: 'Envoyez le lien de votre boutique à votre entourage, sur WhatsApp (statut, groupes), Facebook, TikTok et Instagram.' },
+    { title: 'Répondez vite', text: 'Un client qui attend achète ailleurs : gardez votre téléphone à portée de main.' },
+    { title: 'Tapez le code de livraison', text: 'À chaque remise, demandez au client son code et tapez-le : sans code, la vente ne compte pas.' },
+    { title: 'Demandez un avis', text: 'Après la livraison, invitez le client à noter votre boutique : les avis font gagner « Excellence client ».' },
+]

@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { makeDb, fakeClient, type FakeDb } from './helpers/fakeSupabase'
 import {
-    earnedTrustBadges, publicTrustBadges, normalizeTrustStats, salesProgress, TRUST_THRESHOLDS, EMPTY_TRUST_STATS,
+    earnedTrustBadges, publicTrustBadges, normalizeTrustStats, salesProgress, TRUST_THRESHOLDS, EMPTY_TRUST_STATS, meetEligibility,
 } from '@/lib/trustBadges'
 
 /** Mayombe Confiance — PR 2 : règles des badges et demande de rencontre. */
@@ -60,24 +60,33 @@ vi.mock('next/server', () => ({ after: () => {} }))
 vi.mock('@/app/actions/notifications', () => ({ createNotification: async () => {} }))
 vi.mock('@supabase/ssr', () => ({ createServerClient: () => fakeClient(db) }))
 vi.mock('@supabase/supabase-js', () => ({ createClient: () => fakeClient(db) }))
+vi.mock('@/lib/brevo', () => ({ isBrevoConfigured: () => false, sendBrevoEmail: async () => ({ error: 'off' }) }))
+vi.mock('@/lib/trustEmails', () => ({ metBadgeGrantedEmail: () => ({ subject: '', html: '' }) }))
 process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://localhost'
 
 const { requestMeeting, cancelMeetingRequest, getMyTrustOverview } = await import('@/app/actions/trust')
+const { adminSetTrustRequestStatus, adminRevokeMetBadge, adminListTrust } = await import('@/app/actions/trustAdmin')
+
+const DAY = 86_400_000
+const daysAgo = (n: number) => new Date(Date.now() - n * DAY).toISOString()
+let sales = 12
 
 const V = 'vendor-1'
 beforeEach(() => {
     db = makeDb({
         tables: {
             profiles: [
-                { id: V, role: 'vendor', verification_status: 'verified', shop_name: 'Wax Shop' },
+                { id: V, role: 'vendor', verification_status: 'verified', shop_name: 'Wax Shop', created_at: daysAgo(60) },
                 { id: 'buyer', role: 'client' },
                 { id: 'admin', role: 'admin' },
             ],
             vendor_trust_requests: [],
             vendor_trust_badges: [],
+            trust_audit_log: [],
         },
-        rpc: { get_vendor_trust_stats: () => [{ seller_id: V, completed_sales: 3, review_count: 1, average_rating: 5, met_badge: false, met_method: null }] },
+        rpc: { get_vendor_trust_stats: () => [{ seller_id: V, completed_sales: sales, review_count: 1, average_rating: 5, met_badge: false, met_method: null }] },
     })
+    sales = 12
     // Index « une seule demande ouverte par vendeur »
     db.unique.vendor_trust_requests = [['seller_id', 'status']]
 })
@@ -114,6 +123,66 @@ describe('demande de rencontre', () => {
     it('vue d’ensemble : badges calculés, rien de modifiable par le vendeur', async () => {
         db.user = { id: V }
         const ov = await getMyTrustOverview()
-        expect(ov).toMatchObject({ verified: true, stats: { completed_sales: 3, review_count: 1 } })
+        expect(ov).toMatchObject({ verified: true, stats: { completed_sales: 12, review_count: 1 }, meet: { eligible: true } })
+    })
+})
+
+describe('rencontre : 10 ventes réussies et 1 mois', () => {
+    it('règle de base', () => {
+        expect(meetEligibility({ completedSales: 10, accountCreatedAt: daysAgo(31) }).eligible).toBe(true)
+        expect(meetEligibility({ completedSales: 9, accountCreatedAt: daysAgo(90) })).toMatchObject({ eligible: false, salesRemaining: 1 })
+        expect(meetEligibility({ completedSales: 50, accountCreatedAt: daysAgo(10) })).toMatchObject({ eligible: false, daysRemaining: 20 })
+        expect(meetEligibility({ completedSales: 50, accountCreatedAt: null }).eligible).toBe(false)
+    })
+    it('le serveur refuse la demande avant 10 ventes', async () => {
+        sales = 9
+        db.user = { id: V }
+        expect(await requestMeeting({ mode: 'video' })).toHaveProperty('error')
+        expect(db.tables.vendor_trust_requests).toHaveLength(0)
+    })
+    it('le serveur refuse la demande avant 1 mois', async () => {
+        db.tables.profiles[0].created_at = daysAgo(12)
+        db.user = { id: V }
+        expect(await requestMeeting({ mode: 'video' })).toHaveProperty('error')
+        expect(db.tables.vendor_trust_requests).toHaveLength(0)
+    })
+})
+
+describe('admin : statuts de la demande', () => {
+    const open = () => db.tables.vendor_trust_requests.push({ id: 'r1', seller_id: V, mode: 'video', status: 'pending' })
+    it('un vendeur ne peut pas utiliser les actions admin', async () => {
+        open(); db.user = { id: V }
+        expect(await adminSetTrustRequestStatus({ requestId: 'r1', status: 'approved' })).toHaveProperty('error')
+        expect(await adminListTrust()).toHaveProperty('error')
+        expect(db.tables.vendor_trust_badges).toHaveLength(0)
+    })
+    it('demandée → rencontre acceptée → faite : badge donné et tracé', async () => {
+        open(); db.user = { id: 'admin' }
+        expect(await adminSetTrustRequestStatus({ requestId: 'r1', status: 'scheduled', scheduledAt: '2026-12-20T10:00' })).toEqual({ success: true })
+        expect(db.tables.vendor_trust_requests[0]).toMatchObject({ status: 'scheduled', handled_by: 'admin' })
+        expect(db.tables.vendor_trust_badges).toHaveLength(0)
+        expect(await adminSetTrustRequestStatus({ requestId: 'r1', status: 'approved' })).toMatchObject({ success: true })
+        expect(db.tables.vendor_trust_requests[0].status).toBe('approved')
+        expect(db.tables.vendor_trust_badges[0]).toMatchObject({ seller_id: V, badge: 'met', method: 'video', request_id: 'r1' })
+        expect(db.tables.trust_audit_log.map((l: any) => l.action)).toEqual(['meeting_scheduled', 'met_badge_granted'])
+    })
+    it('demande déjà traitée : plus modifiable', async () => {
+        db.tables.vendor_trust_requests.push({ id: 'r2', seller_id: V, mode: 'video', status: 'approved' })
+        db.user = { id: 'admin' }
+        expect(await adminSetTrustRequestStatus({ requestId: 'r2', status: 'refused', note: 'non' })).toHaveProperty('error')
+    })
+    it('refus : motif obligatoire', async () => {
+        open(); db.user = { id: 'admin' }
+        expect(await adminSetTrustRequestStatus({ requestId: 'r1', status: 'refused' })).toHaveProperty('error')
+        expect(await adminSetTrustRequestStatus({ requestId: 'r1', status: 'refused', note: 'Produits non visibles' })).toEqual({ success: true })
+        expect(db.tables.vendor_trust_requests[0]).toMatchObject({ status: 'refused', admin_note: 'Produits non visibles' })
+    })
+    it('retrait du badge : motif obligatoire et tracé', async () => {
+        db.tables.vendor_trust_badges.push({ id: 'b1', seller_id: V, badge: 'met', revoked_at: null })
+        db.user = { id: 'admin' }
+        expect(await adminRevokeMetBadge('b1', '')).toHaveProperty('error')
+        expect(await adminRevokeMetBadge('b1', 'Boutique fermée')).toEqual({ success: true })
+        expect(db.tables.vendor_trust_badges[0]).toMatchObject({ revoke_reason: 'Boutique fermée', revoked_by: 'admin' })
+        expect(db.tables.trust_audit_log[0]).toMatchObject({ action: 'met_badge_revoked' })
     })
 })

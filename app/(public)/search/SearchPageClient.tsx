@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
-import { searchProducts } from '@/lib/searchProducts'
+import Link from 'next/link'
+import { searchProducts, searchShops, type ShopResult } from '@/lib/searchProducts'
 import { withTimeout } from '@/lib/supabase-utils'
 import { sanitizeSearchQueryForDisplay } from '@/lib/sanitizeUserDisplay'
-import { X, SlidersHorizontal, ChevronLeft, ChevronRight } from 'lucide-react'
+import { X, SlidersHorizontal, ChevronLeft, ChevronRight, Store, MapPin, Info, Search } from 'lucide-react'
 import ProductCard from '@/app/components/ProductCard'
 
 export default function SearchPageClient() {
@@ -14,7 +15,10 @@ export default function SearchPageClient() {
     const query = searchParams.get('q') || ''
     const displayQuery = useMemo(() => sanitizeSearchQueryForDisplay(query), [query])
 
+    const defaultSort = query.trim() ? 'relevance' : 'newest'
     const [products, setProducts] = useState<any[]>([])
+    const [approximate, setApproximate] = useState(false)
+    const [shops, setShops] = useState<ShopResult[]>([])
     const [loading, setLoading] = useState(true)
     const [showFilters, setShowFilters] = useState(false)
 
@@ -29,7 +33,7 @@ export default function SearchPageClient() {
         category: searchParams.get('category') || '',
         minPrice: searchParams.get('minPrice') || '',
         maxPrice: searchParams.get('maxPrice') || '',
-        sort: searchParams.get('sort') || 'newest',
+        sort: searchParams.get('sort') || defaultSort,
         inStock: searchParams.get('inStock') === 'true',
         filter: searchParams.get('filter') || '',
     })
@@ -39,7 +43,7 @@ export default function SearchPageClient() {
             category: searchParams.get('category') || '',
             minPrice: searchParams.get('minPrice') || '',
             maxPrice: searchParams.get('maxPrice') || '',
-            sort: searchParams.get('sort') || 'newest',
+            sort: searchParams.get('sort') || defaultSort,
             inStock: searchParams.get('inStock') === 'true',
             filter: searchParams.get('filter') || '',
         }
@@ -61,8 +65,9 @@ export default function SearchPageClient() {
     const fetchResults = async (page: number) => {
         setLoading(true)
         try {
-            const { data, totalPages: total, count } = await withTimeout(searchProducts(query, filters, page))
+            const { data, totalPages: total, count, approximate: approx } = await withTimeout(searchProducts(query, filters, page))
             setProducts(data || [])
+            setApproximate(!!approx)
             setTotalPages(total)
             setTotalItems(count)
             setVisibleCount(24)
@@ -78,6 +83,16 @@ export default function SearchPageClient() {
         setCurrentPage(1)
         fetchResults(1)
     }, [query, filters])
+
+    // Boutiques correspondant à la recherche (nom, catégorie, ville)
+    useEffect(() => {
+        let cancelled = false
+        if (!query.trim()) { setShops([]); return }
+        searchShops(query, 6)
+            .then(r => { if (!cancelled) setShops(r) })
+            .catch(() => { if (!cancelled) setShops([]) })
+        return () => { cancelled = true }
+    }, [query])
 
     const handlePageChange = (newPage: number) => {
         setCurrentPage(newPage)
@@ -164,6 +179,7 @@ export default function SearchPageClient() {
                                     onChange={(e) => updateFilter('sort', e.target.value)}
                                     className="w-full bg-transparent font-bold text-sm outline-none cursor-pointer"
                                 >
+                                    {query.trim() && <option value="relevance">Pertinence</option>}
                                     <option value="newest">Nouveautés</option>
                                     <option value="popular">Plus populaires</option>
                                     <option value="price_asc">Prix croissant</option>
@@ -207,7 +223,7 @@ export default function SearchPageClient() {
                                         category: '',
                                         minPrice: '',
                                         maxPrice: '',
-                                        sort: 'newest',
+                                        sort: defaultSort,
                                         inStock: false,
                                         filter: '',
                                     })
@@ -223,6 +239,46 @@ export default function SearchPageClient() {
                     </aside>
 
                     <div className="flex-1">
+                        {shops.length > 0 && (
+                            <section className="mb-8" aria-label="Boutiques trouvées">
+                                <h2 className="text-[10px] font-black uppercase text-slate-400 mb-3 tracking-[0.2em]">
+                                    Boutiques ({shops.length})
+                                </h2>
+                                <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 snap-x">
+                                    {shops.map(shop => (
+                                        <Link
+                                            key={shop.id}
+                                            href={`/store/${shop.id}`}
+                                            className="snap-start shrink-0 w-60 flex items-center gap-3 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 p-3 hover:border-orange-400 transition-colors cursor-pointer"
+                                        >
+                                            <div className="w-12 h-12 rounded-full bg-orange-100 dark:bg-orange-500/10 flex items-center justify-center overflow-hidden shrink-0">
+                                                {shop.avatar_url ? (
+                                                    <img src={shop.avatar_url} alt="" width={48} height={48} className="w-12 h-12 object-cover" loading="lazy" decoding="async" />
+                                                ) : (
+                                                    <Store size={20} className="text-orange-500" />
+                                                )}
+                                            </div>
+                                            <div className="min-w-0">
+                                                <p className="font-black text-sm truncate dark:text-white">{shop.name}</p>
+                                                <p className="text-[11px] text-slate-500 flex items-center gap-1 truncate">
+                                                    {shop.city && <><MapPin size={11} className="shrink-0" />{shop.city}</>}
+                                                    {shop.products_count != null && <span className="truncate">{shop.city ? ' · ' : ''}{shop.products_count} produit{shop.products_count > 1 ? 's' : ''}</span>}
+                                                </p>
+                                                <p className="text-[10px] font-black uppercase text-orange-500 mt-0.5">Voir la boutique</p>
+                                            </div>
+                                        </Link>
+                                    ))}
+                                </div>
+                            </section>
+                        )}
+
+                        {!loading && approximate && products.length > 0 && (
+                            <div className="mb-6 flex items-start gap-2 rounded-2xl bg-amber-50 dark:bg-amber-900/15 border border-amber-200 dark:border-amber-800/40 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
+                                <Info size={16} className="shrink-0 mt-0.5" />
+                                <span>Aucun article ne contient tous ces mots. Voici les plus proches.</span>
+                            </div>
+                        )}
+
                         {loading ? (
                             <div className="grid grid-cols-2 md:grid-cols-3 gap-6" aria-busy="true" aria-label="Chargement des résultats">
                                 {Array.from({ length: 10 }).map((_, i) => (
@@ -274,6 +330,20 @@ export default function SearchPageClient() {
                                 <p className="font-black uppercase text-slate-300 text-xl italic tracking-tighter">
                                     Aucun article trouvé pour votre recherche
                                 </p>
+                                <p className="mt-3 text-sm text-slate-500 px-6">
+                                    Essayez un mot plus simple, ou une de ces recherches :
+                                </p>
+                                <div className="mt-4 flex flex-wrap justify-center gap-2 px-6">
+                                    {['Robe', 'Chaussures', 'Sac', 'Perruque', 'Parfum', 'Téléphone'].map(w => (
+                                        <Link
+                                            key={w}
+                                            href={`/search?q=${encodeURIComponent(w)}`}
+                                            className="inline-flex items-center gap-1.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-orange-400 cursor-pointer"
+                                        >
+                                            <Search size={12} /> {w}
+                                        </Link>
+                                    ))}
+                                </div>
                             </div>
                         )}
                     </div>

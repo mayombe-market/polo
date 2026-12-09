@@ -8,25 +8,25 @@ const policies = [
     number: "01",
     title: "Produit endommagé ou incorrect",
     color: "#F43F5E",
-    content: "Si le produit reçu est endommagé, défectueux ou ne correspond pas à votre commande, nous proposons un remboursement ou un échange sans complication.",
-    badge: { text: "Remboursement garanti", color: "#F43F5E" },
-    note: null,
+    content: "Si le produit reçu est endommagé, défectueux ou ne correspond pas à votre commande, contactez le vendeur : il doit vous proposer un échange ou un remboursement.",
+    badge: { text: "Solution avec le vendeur", color: "#F43F5E" },
+    note: "Vérifiez votre colis avant de donner votre code de livraison : c'est le meilleur moment pour signaler un problème.",
     steps: null,
   },
   {
     number: "02",
     title: "Changement d'avis",
     color: "#F97316",
-    content: "Si le produit ne correspond pas à vos attentes mais est en bon état, nous offrons la possibilité d'un échange contre un autre produit de valeur équivalente.",
-    badge: { text: "Échange possible", color: "#F97316" },
-    note: "Il est de votre responsabilité de faire vos choix avec précision avant de confirmer la commande.",
+    content: "Si le produit est en bon état mais ne vous convient pas, un échange peut être possible : cela dépend des conditions de chaque vendeur. Renseignez-vous auprès de lui avant de commander.",
+    badge: null,
+    note: "Pensez à bien choisir la taille, la couleur et le modèle avant de confirmer la commande.",
     steps: null,
   },
   {
     number: "03",
     title: "Produits non éligibles",
     color: "#6b7280",
-    content: "Certains produits périssables ou personnalisés ne sont pas éligibles aux retours ou remboursements.",
+    content: "Les produits périssables, d'hygiène ou faits sur mesure ne sont en général ni repris ni échangés.",
     badge: null,
     note: null,
     steps: null,
@@ -39,16 +39,16 @@ const policies = [
     badge: null,
     note: null,
     steps: [
-      { num: "1", text: "Contactez notre service client via WhatsApp, e-mail ou formulaire en ligne." },
-      { num: "2", text: "Expliquez le problème et, si possible, joignez une photo du produit." },
-      { num: "3", text: "Une fois le retour validé, nous organisons l'échange ou le remboursement dans un délai de 3 à 5 jours ouvrables." },
+      { num: "1", text: "Contactez le vendeur (messages ou WhatsApp depuis sa boutique) et expliquez le problème, avec une photo si possible." },
+      { num: "2", text: "Mettez-vous d'accord avec lui sur la solution : échange, remboursement, et comment le produit est rendu." },
+      { num: "3", text: "Pas de réponse ou désaccord ? Appelez Mayombe Market au 06 495 62 79 ou au 05 573 82 30 : nous vous aidons à trouver une solution." },
     ],
   },
   {
     number: "05",
-    title: "Livraison des retours",
+    title: "Retour du produit",
     color: "#3B82F6",
-    content: "Nous pouvons organiser la collecte du produit ou vous indiquer un point de dépôt local, selon votre localisation et la logistique disponible.",
+    content: "Le retour du produit s'organise avec le vendeur : il le récupère, ou vous le rapportez à sa boutique, selon ce que vous avez convenu ensemble.",
     badge: null,
     note: null,
     steps: null,
@@ -161,7 +161,7 @@ export default function RetoursPage() {
               Protection acheteur Mayombe Market
             </div>
             <div style={{ fontSize: 14, color: "#666", lineHeight: 1.6 }}>
-              Tous les achats sont couverts par notre politique de satisfaction. Échange ou remboursement en cas de problème.
+              Un problème avec votre produit ? Le vendeur doit vous proposer une solution. Si vous ne trouvez pas d'accord, Mayombe Market vous aide.
             </div>
           </div>
         </div>

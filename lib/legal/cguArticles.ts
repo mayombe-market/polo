@@ -48,7 +48,7 @@ export const CGU_ARTICLES: LegalArticle[] = [
         color: '#F97316',
         items: [
             'Les retours de produits par les acheteurs sont gérés conformément aux conditions définies sur la page « Retours » de notre Marketplace, modifiable de temps à autre.',
-            'L\u2019acceptation des retours est à la discrétion de Mayombe Market, dans le respect de la législation congolaise applicable.',
+            'Un retour ou un échange se règle d\u2019abord directement avec le vendeur. En cas de désaccord, Mayombe Market aide l\u2019acheteur et le vendeur à trouver une solution, dans le respect de la législation congolaise applicable.',
             'Les réclamations doivent être formulées de bonne foi, accompagnées de preuves (photos, description du problème), dans les délais indiqués sur la Marketplace.',
             'Un comportement abusif ou frauduleux dans les réclamations peut entraîner la suspension ou la suppression du compte.',
         ],
@@ -59,8 +59,8 @@ export const CGU_ARTICLES: LegalArticle[] = [
         color: '#059669',
         items: [
             'Les paiements sur Mayombe Market s\u2019effectuent via les moyens mis à disposition sur la Marketplace, notamment MTN Mobile Money et Airtel Money.',
-            'Le paiement est dû au moment de la confirmation de commande. L\u2019acheteur fournit un identifiant de transaction pour vérification par l\u2019administration.',
-            'Les fonds sont sécurisés par un système de double verrou : le paiement est d\u2019abord confirmé par l\u2019admin, puis les fonds ne sont libérés au vendeur qu\u2019après livraison effective et un délai de sécurité.',
+            'Le paiement est versé directement au vendeur : par Mobile Money (MTN ou Airtel) au moment de la commande, l\u2019acheteur indiquant ensuite l\u2019identifiant de la transaction, ou en espèces à la livraison lorsque le vendeur le propose.',
+            'Pour un paiement Mobile Money, le vendeur confirme sur la Marketplace qu\u2019il a bien reçu l\u2019argent ; à défaut, la commande est annulée. Mayombe Market ne détient pas les fonds et ne prélève aucune commission sur les ventes.',
             'Vous devez effectuer vos paiements conformément aux instructions disponibles sur la Marketplace.',
         ],
     },

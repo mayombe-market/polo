@@ -31,8 +31,8 @@ export const CLIENT_TERMS_ARTICLES: LegalArticle[] = [
         title: 'Paiement',
         color: '#10B981',
         items: [
-            'Le paiement est dû au moment de la confirmation de commande, via les moyens de paiement proposés (MTN Mobile Money, Airtel Money ou tout autre moyen mis à disposition).',
-            'Vous devez fournir un identifiant de transaction valide permettant la vérification du paiement par l\u2019administration de Mayombe Market.',
+            'Le paiement est versé directement au vendeur, selon les moyens qu\u2019il accepte : MTN Mobile Money, Airtel Money, ou espèces à la livraison.',
+            'Pour un paiement Mobile Money, vous devez indiquer un identifiant de transaction valide ; le vendeur confirme ensuite la réception de l\u2019argent.',
             'En cas de paiement invalide, incomplet ou frauduleux, la commande pourra être annulée sans préjudice des poursuites éventuelles.',
         ],
     },
@@ -41,9 +41,9 @@ export const CLIENT_TERMS_ARTICLES: LegalArticle[] = [
         title: 'Livraison et réception',
         color: '#047857',
         items: [
-            'Les délais de livraison sont indicatifs et dépendent de la ville de livraison, du mode choisi (standard ou express) et de la disponibilité des livreurs.',
+            'La livraison est organisée par le vendeur (livraison par lui-même ou son livreur, ou retrait à sa boutique). Les délais sont indicatifs et dépendent de votre ville et de votre quartier.',
             'Vous devez vérifier la conformité de votre commande à la réception. Toute réclamation doit être signalée dans les meilleurs délais via la Marketplace.',
-            'La confirmation de réception sur votre espace acheteur déclenche le processus de libération des fonds au vendeur.',
+            'À la réception, vous donnez votre code de livraison (ou faites scanner votre QR code) uniquement quand vous avez le colis en main : cela confirme la livraison. Ne le communiquez jamais avant.',
         ],
     },
     {
@@ -71,7 +71,7 @@ export const CLIENT_TERMS_ARTICLES: LegalArticle[] = [
         title: 'Données personnelles et communication',
         color: '#6366F1',
         items: [
-            'Vous acceptez d\u2019être contacté par Mayombe Market ou les livreurs pour le suivi de vos commandes (appels, SMS, notifications in-app).',
+            'Vous acceptez d\u2019être contacté par Mayombe Market ou par le vendeur (et son livreur) pour le suivi de vos commandes (appels, SMS, notifications).',
             'Vous ne devez pas détourner les coordonnées des vendeurs ou livreurs pour contourner la Marketplace ou effectuer des transactions hors plateforme.',
             'Vos données personnelles sont traitées conformément à la Politique de Confidentialité de Mayombe Market.',
         ],

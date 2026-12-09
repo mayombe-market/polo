@@ -1,12 +1,12 @@
 'use client'
 
-import { ShieldCheck, Truck, Smartphone, RotateCcw } from 'lucide-react'
+import { ShieldCheck, Truck, Smartphone, Banknote } from 'lucide-react'
 
 const items = [
     { icon: Smartphone, text: 'Paiement Mobile Money' },
-    { icon: ShieldCheck, text: 'Vendeurs verifies' },
+    { icon: ShieldCheck, text: 'Vendeurs vérifiés' },
     { icon: Truck, text: 'Livraison Brazza & PNR' },
-    { icon: RotateCcw, text: 'Retour sous 24h' },
+    { icon: Banknote, text: 'Paiement à la livraison' },
 ]
 
 export default function TrustBar() {

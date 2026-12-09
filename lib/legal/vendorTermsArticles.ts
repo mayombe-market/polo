@@ -65,13 +65,13 @@ export const VENDOR_TERMS_ARTICLES: LegalArticle[] = [
     },
     {
         number: '06',
-        title: 'Commissions, frais de service et paiements',
+        title: 'Gratuité et paiements',
         color: '#6366F1',
         items: [
-            'Vous acceptez le principe de commission prélevée par Mayombe Market sur chaque vente réalisée, dont le taux dépend de votre plan d\u2019abonnement.',
-            'Les taux de commission en vigueur sont affichés sur la page de tarification de la Marketplace et peuvent être modifiés avec un préavis raisonnable.',
-            'Les fonds issus des ventes sont libérés après confirmation de la livraison et passage du délai de sécurité (système de double verrou).',
-            'Mayombe Market peut proposer des plans d\u2019abonnement offrant des avantages (commission réduite, visibilité accrue). Les conditions de chaque plan sont détaillées lors de la souscription.',
+            'L\u2019inscription, la publication de produits et la vente sur Mayombe Market sont gratuites : aucune commission n\u2019est prélevée sur vos ventes.',
+            'L\u2019acheteur vous paie directement : par Mobile Money (MTN ou Airtel) sur les numéros que vous avez enregistrés, ou en espèces à la livraison si vous l\u2019acceptez. Mayombe Market ne détient pas les fonds.',
+            'Pour un paiement Mobile Money, vous devez confirmer honnêtement sur la Marketplace si vous avez reçu ou non l\u2019argent. Toute fausse déclaration peut entraîner la suspension de votre boutique.',
+            'Si Mayombe Market introduit un jour des frais ou des options payantes, vous en serez informé à l\u2019avance et pourrez les refuser.',
         ],
     },
     {
@@ -112,7 +112,7 @@ export const VENDOR_TERMS_ARTICLES: LegalArticle[] = [
         items: [
             'Mayombe Market peut suspendre temporairement ou définitivement votre boutique en cas de manquement grave ou répété aux présentes conditions.',
             'Les motifs de suspension incluent : produits contrefaits, non-livraison répétée, fraude, abus, réclamations massives, non-respect des règles de la Marketplace.',
-            'En cas de suspension, les fonds en cours de libération pourront être bloqués le temps de la résolution du litige.',
+            'En cas de suspension, vous restez tenu d\u2019honorer ou d\u2019annuler proprement les commandes en cours.',
             'Les litiges peuvent faire l\u2019objet d\u2019une médiation interne avant toute action judiciaire.',
             'Vous pouvez fermer votre boutique à tout moment en nous contactant, sous réserve d\u2019honorer toutes les commandes en cours.',
         ],

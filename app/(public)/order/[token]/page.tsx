@@ -1,6 +1,7 @@
 import { getGuestOrder } from '@/app/actions/guestOrders'
 import Link from 'next/link'
-import { CheckCircle2, Clock, Truck, Package, XCircle, ArrowLeft, ShoppingBag } from 'lucide-react'
+import { CheckCircle2, Clock, Truck, Package, XCircle, ArrowLeft, ShoppingBag, Star } from 'lucide-react'
+import { ratingToken } from '@/lib/orderRatingLink'
 import type { Metadata } from 'next'
 import { formatNumber } from '@/lib/formatNumber'
 
@@ -91,6 +92,15 @@ export default async function GuestOrderTrackingPage({ params }: { params: Promi
                                 Donnez ce code au vendeur seulement quand vous avez votre colis en main.
                             </p>
                         </div>
+                    )}
+                    {order.status === 'delivered' && (
+                        <Link
+                            href={`/noter/${ratingToken(order.id)}`}
+                            className="mt-4 flex items-center justify-center gap-2 w-full rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm py-3.5 transition-colors"
+                        >
+                            <Star size={18} className="fill-white" />
+                            Donner mon avis sur le vendeur
+                        </Link>
                     )}
                 </div>
 

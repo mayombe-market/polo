@@ -26,7 +26,7 @@ import {
     Clock, CheckCircle2, Truck, LogOut, Lock, Camera,
     Phone, Home, Navigation, ShieldCheck, AlertCircle,
     ArrowUpRight, BellRing, X, Moon, Sun, Globe,
-    Smartphone, Volume2, Tag, TruckIcon, MessageCircle, RefreshCw, AlertTriangle
+    Smartphone, Volume2, Tag, TruckIcon, MessageCircle, RefreshCw, AlertTriangle, MoreHorizontal
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatOrderNumber } from '@/lib/formatOrderNumber'
@@ -67,6 +67,7 @@ export default function BuyerDashboardClient({ user, profile: initialProfile }: 
     const router = useRouter()
     const [activePage, setActivePage] = useState<Page>('home')
     const [sidebarOpen, setSidebarOpen] = useState(true)
+    const [showMoreMenu, setShowMoreMenu] = useState(false)
 
     // Data
     const [orders, setOrders] = useState<any[]>([])
@@ -489,19 +490,65 @@ export default function BuyerDashboardClient({ user, profile: initialProfile }: 
             </aside>
 
             {/* ===== MOBILE BOTTOM NAV ===== */}
+            {/* Fond + panneau « Plus » : rubriques qui ne tiennent pas dans la barre */}
+            {showMoreMenu && (
+                <div className="md:hidden fixed inset-0 z-40" onClick={() => setShowMoreMenu(false)} />
+            )}
+            {showMoreMenu && (
+                <div className="md:hidden fixed bottom-[60px] inset-x-0 z-50 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 grid grid-cols-3 gap-1 p-3 shadow-xl">
+                    {MENU.slice(4).map(item => {
+                        const Icon = item.icon
+                        const isActive = activePage === item.id
+                        const badge = getBadge(item.id)
+                        return (
+                            <button
+                                key={item.id}
+                                onClick={() => { setActivePage(item.id); setShowMoreMenu(false) }}
+                                className={`relative flex flex-col items-center gap-1.5 py-3 rounded-2xl transition-all ${isActive ? 'bg-orange-50 dark:bg-orange-500/10 text-orange-500' : 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-500'}`}
+                            >
+                                <Icon size={20} />
+                                <span className="text-[9px] font-black uppercase text-center leading-tight">{item.label}</span>
+                                {badge && <span className="absolute top-1.5 right-[28%] min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[8px] font-black flex items-center justify-center">{badge}</span>}
+                            </button>
+                        )
+                    })}
+                    <button
+                        onClick={() => { setShowMoreMenu(false); handleLogout() }}
+                        className="flex flex-col items-center gap-1.5 py-3 rounded-2xl transition-all hover:bg-red-50 dark:hover:bg-red-950/20 text-red-500"
+                    >
+                        <LogOut size={20} />
+                        <span className="text-[9px] font-black uppercase">Déconnexion</span>
+                    </button>
+                </div>
+            )}
             <div className="md:hidden fixed bottom-0 inset-x-0 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 z-50 flex justify-around py-2 px-1 safe-area-bottom">
-                {MENU.slice(0, 5).map(item => {
+                {MENU.slice(0, 4).map(item => {
                     const Icon = item.icon
-                    const isActive = activePage === item.id
+                    const isActive = activePage === item.id && !showMoreMenu
                     const badge = getBadge(item.id)
                     return (
-                        <button key={item.id} onClick={() => setActivePage(item.id)} className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl transition-all relative ${isActive ? 'text-orange-500' : 'text-slate-400'}`}>
+                        <button key={item.id} onClick={() => { setActivePage(item.id); setShowMoreMenu(false) }} className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl transition-all relative ${isActive ? 'text-orange-500' : 'text-slate-400'}`}>
                             <Icon size={20} />
                             <span className="text-[8px] font-black uppercase">{item.label.split(' ').pop()}</span>
                             {badge && <span className="absolute -top-1 right-0 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[8px] font-black flex items-center justify-center">{badge}</span>}
                         </button>
                     )
                 })}
+                {(() => {
+                    const moreBadge = MENU.slice(4).reduce((n, it) => n + (getBadge(it.id) || 0), 0)
+                    const moreActive = showMoreMenu || MENU.slice(4).some(it => it.id === activePage)
+                    return (
+                        <button
+                            onClick={() => setShowMoreMenu(v => !v)}
+                            aria-expanded={showMoreMenu}
+                            className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl transition-all relative ${moreActive ? 'text-orange-500' : 'text-slate-400'}`}
+                        >
+                            <MoreHorizontal size={20} />
+                            <span className="text-[8px] font-black uppercase">Plus</span>
+                            {moreBadge > 0 && <span className="absolute -top-1 right-0 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[8px] font-black flex items-center justify-center">{moreBadge > 9 ? '9+' : moreBadge}</span>}
+                        </button>
+                    )
+                })()}
             </div>
 
             {/* ===== MAIN CONTENT ===== */}

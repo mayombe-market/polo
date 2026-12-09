@@ -3,6 +3,8 @@
  * (e-mails et numéros masqués). Images légères en WebP dans /public/guide-vendeur.
  */
 
+import { TRUST_BADGES, TRUST_THRESHOLDS, TRUST_WHY } from '@/lib/trustBadges'
+
 export interface GuideStep {
     text: string
     /** Nom du fichier dans /public/guide-vendeur (sans extension) */
@@ -281,6 +283,56 @@ export const VENDOR_GUIDE: GuideSection[] = [
                     { text: 'Livrez le colis. Le client vous donne son code de livraison (6 caractères) et vous paie en espèces.' },
                     { text: 'Écrivez ce code dans la case « Code 6 car. » de la commande, puis validez l’encaissement.' },
                 ],
+            },
+        ],
+    },
+    {
+        id: 'badges',
+        title: 'Mes badges Mayombe Confiance',
+        emoji: '🏅',
+        questions: [
+            {
+                id: 'badges-pourquoi',
+                q: 'Pourquoi les badges sont importants ?',
+                steps: TRUST_WHY.map(text => ({ text })),
+                tip: 'Suivez vos badges dans « Mes objectifs », sur l’accueil de votre espace vendeur.',
+            },
+            {
+                id: 'badges-liste',
+                q: 'Les 5 badges et comment les obtenir',
+                steps: TRUST_BADGES.map(b => ({ text: `${b.label} : ${b.howTo}` })),
+                link: { href: '/vendor/dashboard?tab=reputation', label: 'Voir mes badges' },
+            },
+            {
+                id: 'vente-reussie',
+                q: 'Comment une vente compte pour mes badges ?',
+                steps: [
+                    { text: 'Quand vous remettez le colis, demandez au client son code de livraison (6 caractères).' },
+                    { text: 'Dans « Commandes », tapez ce code sur la commande, puis touchez « Livrée » (ou « Cash reçu · Livrée » pour un paiement à la livraison).' },
+                    { text: 'La commande passe « livrée » : c’est une vente réussie. Sans le code, elle ne compte pas.' },
+                ],
+                tip: 'Ne demandez jamais le code avant d’avoir remis le colis : le client le garde jusqu’à la livraison.',
+            },
+            {
+                id: 'rencontre',
+                q: 'Comment avoir le badge « Rencontré par Mayombe » ?',
+                steps: [
+                    { text: `Il faut au moins ${TRUST_THRESHOLDS.meetMinSales} ventes réussies et 1 mois sur Mayombe Market.` },
+                    { text: 'Touchez « Plus », puis « Confiance ». Sur le badge « Rencontré par Mayombe », choisissez « En personne » ou « Appel vidéo », puis envoyez votre demande.' },
+                    { text: 'L’équipe Mayombe accepte la rencontre et vous appelle pour fixer le jour.' },
+                    { text: 'En vidéo, montrez vos produits et votre lieu de vente. Après la rencontre, vous recevez un message de félicitations et le badge s’affiche sur votre boutique.' },
+                ],
+                link: { href: '/vendor/dashboard?tab=reputation', label: 'Demander une rencontre' },
+            },
+            {
+                id: 'avis-clients',
+                q: 'Comment répondre aux avis de mes clients ?',
+                steps: [
+                    { text: 'Après la livraison, le client peut noter votre boutique. Vous voyez ses avis dans « Mayombe Confiance ».' },
+                    { text: 'Touchez « Répondre » sous l’avis : restez poli, même face à une critique. Les acheteurs lisent vos réponses.' },
+                    { text: 'Un avis faux ou insultant ? Touchez « Signaler » : l’équipe le vérifie. Les avis ne peuvent pas être supprimés par le vendeur.' },
+                ],
+                tip: `Avec au moins ${TRUST_THRESHOLDS.excellenceMinReviews} avis et une note de 4,5/5, vous gagnez « Excellence client ».`,
             },
         ],
     },

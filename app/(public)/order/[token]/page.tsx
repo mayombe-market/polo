@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { CheckCircle2, Clock, Truck, Package, XCircle, ArrowLeft, ShoppingBag } from 'lucide-react'
 import type { Metadata } from 'next'
 import { formatNumber } from '@/lib/formatNumber'
+import DeliveryQrCode from '@/app/components/DeliveryQrCode'
 
 export const metadata: Metadata = { title: 'Suivi de commande — Mayombe Market' }
 
@@ -90,6 +91,12 @@ export default async function GuestOrderTrackingPage({ params }: { params: Promi
                             <p className="mt-1 text-[11px] leading-snug text-amber-700/80">
                                 Donnez ce code au vendeur seulement quand vous avez votre colis en main.
                             </p>
+                            <div className="mt-3 flex flex-col items-center gap-2 rounded-xl bg-white p-3">
+                                <DeliveryQrCode orderId={order.id} code={order.delivery_code} size={220} />
+                                <p className="text-[11px] text-center leading-snug text-stone-500">
+                                    Ou faites scanner ce QR par le vendeur, colis en main. Une fois validé, il ne fonctionne plus.
+                                </p>
+                            </div>
                         </div>
                     )}
                 </div>

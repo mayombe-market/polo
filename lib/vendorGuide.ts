@@ -309,6 +309,7 @@ export const VENDOR_GUIDE: GuideSection[] = [
                 steps: [
                     { text: 'Quand vous remettez le colis, demandez au client son code de livraison (6 caractères).' },
                     { text: 'Dans « Commandes », tapez ce code sur la commande, puis touchez « Livrée » (ou « Cash reçu · Livrée » pour un paiement à la livraison).' },
+                    { text: 'Plus rapide : le client peut aussi vous montrer un QR code. Scannez-le avec l’appareil photo de votre téléphone, puis touchez « Confirmer la livraison ». Une fois validé, ce QR ne marche plus.' },
                     { text: 'La commande passe « livrée » : c’est une vente réussie. Sans le code, elle ne compte pas.' },
                 ],
                 tip: 'Ne demandez jamais le code avant d’avoir remis le colis : le client le garde jusqu’à la livraison.',

@@ -2482,7 +2482,7 @@ function OrdersPage({
                                                     </button>
                                                 </div>
                                                 <p className="text-[10px] leading-snug text-slate-400">
-                                                    À la remise du colis, demandez au client son code de livraison : la vente compte pour vos badges.
+                                                    À la remise du colis, tapez le code du client, ou scannez son QR code avec l'appareil photo de votre téléphone : la vente compte pour vos badges.
                                                 </p>
                                             </div>
                                         )}

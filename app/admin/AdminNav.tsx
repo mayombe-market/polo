@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
-import { LayoutDashboard, Package, ShoppingBag, Truck, ShieldCheck, Users, Megaphone, CreditCard, Zap, Hotel, Star, UsersRound, AlertTriangle, BarChart3, Mail, MessageSquareWarning, UserX, Handshake } from 'lucide-react'
+import { LayoutDashboard, Package, ShoppingBag, Truck, ShieldCheck, Users, Megaphone, CreditCard, Zap, Star, UsersRound, AlertTriangle, BarChart3, Mail, MessageSquareWarning, UserX, Handshake } from 'lucide-react'
 import { useRealtime } from '@/hooks/useRealtime'
 
 const supabase = getSupabaseBrowserClient()
@@ -22,7 +22,6 @@ const links = [
     { href: '/admin/emails',        label: 'E-mails',      icon: Mail,            badgeKey: null },
     { href: '/admin/signalements',  label: 'Signalements', icon: MessageSquareWarning, badgeKey: null },
     { href: '/admin/inscriptions',  label: 'Inscriptions', icon: UserX,           badgeKey: null },
-    { href: '/admin/hotels',        label: 'Hôtels',       icon: Hotel,           badgeKey: 'hotels' as const },
     { href: '/admin/reviews',       label: 'Avis',         icon: Star,            badgeKey: null },
     { href: '/admin/subscriptions', label: 'Abonnements',  icon: CreditCard,      badgeKey: 'subscriptions' as const },
     { href: '/admin/equipe',        label: 'Équipe',       icon: UsersRound,      badgeKey: null },
@@ -32,12 +31,11 @@ const links = [
 
 export default function AdminNav() {
     const pathname = usePathname()
-    const [badges, setBadges] = useState<{ orders: number; verifications: number; ad_campaigns: number; subscriptions: number; hotels: number; activity: number; litiges: number }>({
+    const [badges, setBadges] = useState<{ orders: number; verifications: number; ad_campaigns: number; subscriptions: number; activity: number; litiges: number }>({
         orders: 0,
         verifications: 0,
         ad_campaigns: 0,
         subscriptions: 0,
-        hotels: 0,
         activity: 0,
         litiges: 0,
     })
@@ -46,7 +44,7 @@ export default function AdminNav() {
         const soonCutoff = new Date()
         soonCutoff.setDate(soonCutoff.getDate() + 7)
 
-        const [ordersRes, verificationsRes, adCampRes, subRes, hotelRes, litigesRes] = await Promise.all([
+        const [ordersRes, verificationsRes, adCampRes, subRes, litigesRes] = await Promise.all([
             supabase.from('orders').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
             supabase.from('vendor_verifications').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
             supabase.from('vendor_ad_campaigns').select('*', { count: 'exact', head: true }).eq('status', 'pending_review'),
@@ -56,12 +54,6 @@ export default function AdminNav() {
                 .not('subscription_plan', 'is', null)
                 .not('subscription_plan', 'in', '("gratuit","free")')
                 .lte('subscription_end_date', soonCutoff.toISOString()),
-            // Hôtels Chambre/Auberge (gratuit, peuvent nécessiter attention)
-            supabase.from('profiles')
-                .select('*', { count: 'exact', head: true })
-                .eq('role', 'vendor')
-                .eq('vendor_type', 'hotel')
-                .eq('subscription_plan', 'hotel_free'),
             supabase.from('disputes').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
         ])
         setBadges({
@@ -69,7 +61,6 @@ export default function AdminNav() {
             verifications: verificationsRes.count || 0,
             ad_campaigns: adCampRes.count || 0,
             subscriptions: subRes.count || 0,
-            hotels: hotelRes.count || 0,
             activity: 0,
             litiges: litigesRes.count || 0,
         })
@@ -93,7 +84,6 @@ export default function AdminNav() {
                         : badgeKey === 'verifications' ? badges.verifications
                         : badgeKey === 'ad_campaigns'  ? badges.ad_campaigns
                         : badgeKey === 'subscriptions' ? badges.subscriptions
-                        : badgeKey === 'hotels'        ? badges.hotels
                         : badgeKey === 'litiges'       ? badges.litiges
                         : 0
 

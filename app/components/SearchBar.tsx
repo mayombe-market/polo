@@ -2,10 +2,9 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
-import { Search, X, Clock, TrendingUp, ArrowUpRight } from 'lucide-react'
+import { Search, X, Clock, TrendingUp, ArrowUpRight, Store, MapPin } from 'lucide-react'
 import { sanitizeSearchQueryForDisplay } from '@/lib/sanitizeUserDisplay'
-import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
-import { excludeHiddenCategories } from '@/lib/hiddenCategories'
+import { suggestProducts, searchShops, type ShopResult } from '@/lib/searchProducts'
 import { formatNumber } from '@/lib/formatNumber'
 
 const RECENT_KEY = 'mayombe_recent_searches'
@@ -53,6 +52,8 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
     const [query, setQuery] = useState('')
     const [focused, setFocused] = useState(false)
     const [suggestions, setSuggestions] = useState<Suggestion[]>([])
+    const [shopSuggestions, setShopSuggestions] = useState<ShopResult[]>([])
+    const latestText = useRef('')
     const [recentSearches, setRecentSearches] = useState<string[]>([])
     const [loading, setLoading] = useState(false)
     const [highlightIndex, setHighlightIndex] = useState(-1)
@@ -93,26 +94,25 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
         return () => document.removeEventListener('mousedown', handleClickOutside)
     }, [])
 
-    // Auto-complétion avec debounce
+    // Auto-complétion avec debounce : produits (recherche intelligente) + boutiques
     const fetchSuggestions = useCallback(async (text: string) => {
+        latestText.current = text
         if (text.length < 2) {
             setSuggestions([])
+            setShopSuggestions([])
             return
         }
         setLoading(true)
         try {
-            const supabase = getSupabaseBrowserClient()
-            const { data } = await excludeHiddenCategories(supabase
-                .from('products')
-                .select('id, name, category, price, img'))
-                .ilike('name', `%${text}%`)
-                .order('views_count', { ascending: false, nullsFirst: false })
-                .limit(6)
-            setSuggestions(data || [])
-        } catch {
-            setSuggestions([])
+            const [prods, shops] = await Promise.all([
+                suggestProducts(text, 6).catch(() => []),
+                searchShops(text, 3).catch(() => []),
+            ])
+            if (latestText.current !== text) return
+            setSuggestions(prods)
+            setShopSuggestions(shops)
         } finally {
-            setLoading(false)
+            if (latestText.current === text) setLoading(false)
         }
     }, [])
 
@@ -132,6 +132,7 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
         if (!trimmed) return
         saveRecentSearch(trimmed)
         setSuggestions([])
+        setShopSuggestions([])
         setFocused(false)
         inputRef.current?.blur()
         router.push(`/search?q=${encodeURIComponent(trimmed)}`)
@@ -159,6 +160,9 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
             if (item.type === 'suggestion') {
                 router.push(`/product/${item.id}`)
                 setFocused(false)
+            } else if (item.type === 'shop') {
+                router.push(`/store/${item.id}`)
+                setFocused(false)
             } else {
                 executeSearch(item.text)
             }
@@ -170,17 +174,18 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
 
     // Construire la liste combinée pour la navigation clavier
     const getAllItems = () => {
-        const items: { type: 'recent' | 'trending' | 'suggestion'; text: string; id?: string }[] = []
+        const items: { type: 'recent' | 'trending' | 'suggestion' | 'shop'; text: string; id?: string }[] = []
         if (query.trim().length < 2) {
             recentSearches.forEach((s) => items.push({ type: 'recent', text: s }))
             trending.forEach((t) => items.push({ type: 'trending', text: t }))
         } else {
             suggestions.forEach((s) => items.push({ type: 'suggestion', text: s.name, id: s.id }))
+            shopSuggestions.forEach((s) => items.push({ type: 'shop', text: s.name, id: s.id }))
         }
         return items
     }
 
-    const showDropdown = focused && (query.trim().length < 2 ? (recentSearches.length > 0 || trending.length > 0) : suggestions.length > 0 || loading)
+    const showDropdown = focused && (query.trim().length < 2 ? (recentSearches.length > 0 || trending.length > 0) : suggestions.length > 0 || shopSuggestions.length > 0 || loading)
 
     let itemCounter = 0
 
@@ -203,7 +208,7 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
                         onKeyDown={handleKeyDown}
                         autoComplete="off"
                         spellCheck={false}
-                        placeholder="Chercher un produit..."
+                        placeholder="Produit ou boutique..."
                         className={`w-full bg-slate-100 dark:bg-slate-900 border-2 border-transparent focus:border-orange-500/20 focus:bg-white dark:focus:bg-slate-800 font-bold outline-none transition-all placeholder:text-slate-400 placeholder:font-medium ${
                             compact
                                 ? 'rounded-xl py-2 pl-10 pr-9 text-xs'
@@ -217,6 +222,7 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
                             onClick={() => {
                                 setQuery('')
                                 setSuggestions([])
+                                setShopSuggestions([])
                                 inputRef.current?.focus()
                             }}
                             className={`absolute hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full text-slate-400 transition-colors ${compact ? 'right-2 p-0.5' : 'right-3 p-1'}`}
@@ -314,7 +320,7 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
                     ) : (
                         /* Suggestions de produits */
                         <div className="max-h-[70vh] overflow-y-auto">
-                            {loading && suggestions.length === 0 ? (
+                            {loading && suggestions.length === 0 && shopSuggestions.length === 0 ? (
                                 <div className="flex items-center justify-center gap-2 px-4 py-6 text-sm text-slate-400">
                                     <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
                                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -322,7 +328,7 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
                                     </svg>
                                     Recherche...
                                 </div>
-                            ) : suggestions.length > 0 ? (
+                            ) : suggestions.length > 0 || shopSuggestions.length > 0 ? (
                                 <>
                                     {suggestions.map((s, i) => (
                                         <button
@@ -368,6 +374,46 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
                                             <ArrowUpRight size={14} className="shrink-0 text-slate-300" />
                                         </button>
                                     ))}
+
+                                    {/* Boutiques */}
+                                    {shopSuggestions.length > 0 && (
+                                        <div className="border-t border-slate-100 dark:border-slate-800 pt-2">
+                                            <span className="px-4 text-[10px] font-bold uppercase tracking-widest text-slate-400">Boutiques</span>
+                                            {shopSuggestions.map((shop, j) => {
+                                                const idx = suggestions.length + j
+                                                return (
+                                                    <button
+                                                        key={shop.id}
+                                                        type="button"
+                                                        onClick={() => {
+                                                            saveRecentSearch(query.trim())
+                                                            setFocused(false)
+                                                            router.push(`/store/${shop.id}`)
+                                                        }}
+                                                        className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors ${
+                                                            highlightIndex === idx ? 'bg-orange-50 dark:bg-orange-500/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800'
+                                                        }`}
+                                                    >
+                                                        {shop.avatar_url ? (
+                                                            <img src={shop.avatar_url} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover bg-slate-100 dark:bg-slate-800" loading="lazy" />
+                                                        ) : (
+                                                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-orange-100 text-orange-500 dark:bg-orange-500/10">
+                                                                <Store size={16} />
+                                                            </div>
+                                                        )}
+                                                        <div className="min-w-0 flex-1">
+                                                            <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{shop.name}</p>
+                                                            <p className="flex items-center gap-1 text-xs text-slate-400">
+                                                                <span className="font-bold text-orange-500">Boutique</span>
+                                                                {shop.city && <><span>·</span><MapPin size={11} />{shop.city}</>}
+                                                            </p>
+                                                        </div>
+                                                        <ArrowUpRight size={14} className="shrink-0 text-slate-300" />
+                                                    </button>
+                                                )
+                                            })}
+                                        </div>
+                                    )}
 
                                     {/* Lien "Voir tous les résultats" */}
                                     <button

@@ -14,7 +14,7 @@ export default function CGUPage() {
             title="Conditions Générales d'Utilisation"
             breadcrumbLabel="Conditions Générales d'Utilisation"
             bannerTitle="Cadre juridique"
-            bannerDescription="Conditions régissant l'accès et l'utilisation du site Mayombe Market. Dernière mise à jour : Février 2026."
+            bannerDescription="Conditions régissant l'accès et l'utilisation du site Mayombe Market. Dernière mise à jour : décembre 2026."
             articles={CGU_ARTICLES}
             defaultExpandedId="01"
         />

@@ -16,7 +16,7 @@ const articles = [
     title: "Inscription et compte utilisateur",
     color: "#3B82F6",
     content:
-      "Pour passer commande, vous devez créer un compte avec des informations exactes et à jour. Vous êtes responsable de la confidentialité de vos identifiants. Toute activité réalisée depuis votre compte est sous votre responsabilité.",
+      "Vous pouvez commander avec ou sans compte. Les informations que vous donnez (nom, téléphone, adresse) doivent être exactes. Si vous créez un compte, vous êtes responsable de la confidentialité de vos identifiants et de toute activité réalisée depuis votre compte.",
   },
   {
     number: "03",
@@ -34,7 +34,7 @@ const articles = [
     title: "Commandes",
     color: "#F97316",
     content:
-      "Toute commande validée constitue un engagement ferme. Vous recevrez une confirmation par SMS ou notification. En cas d'indisponibilité d'un produit après validation, nous vous en informerons et proposerons un remboursement ou un produit alternatif.",
+      "Toute commande validée constitue un engagement ferme. Vous recevrez une confirmation par notification ou par e-mail. En cas d'indisponibilité d'un produit après validation, nous vous en informerons et proposerons un remboursement ou un produit alternatif.",
   },
   {
     number: "05",
@@ -42,9 +42,9 @@ const articles = [
     color: "#F43F5E",
     intro: "Les moyens de paiement acceptés sont :",
     items: [
-      "Mobile Money (MTN Mobile Money)",
-      "Airtel Money",
-      "Paiement à la livraison (selon disponibilité)",
+      "MTN Mobile Money, versé directement au vendeur",
+      "Airtel Money, versé directement au vendeur",
+      "Paiement en espèces à la livraison (si le vendeur le propose)",
     ],
     note: "Le paiement est sécurisé. Aucune information bancaire complète n'est stockée sur nos serveurs.",
   },

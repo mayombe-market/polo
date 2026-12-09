@@ -32,7 +32,7 @@ function WhatsAppIcon({ size = 14, color = 'currentColor' }: { size?: number; co
 const TRUST_BADGES = [
     { Icon: BadgeCheck, text: 'Vendeurs vérifiés',              color: '#E8A838' },
     { Icon: Smartphone, text: 'Paiement direct MTN / Airtel',  color: '#22C55E' },
-    { Icon: Tag,        text: 'Publication gratuite',           color: '#3B82F6' },
+    { Icon: Tag,        text: '100 % gratuit',           color: '#3B82F6' },
 ]
 
 const COLUMNS = [

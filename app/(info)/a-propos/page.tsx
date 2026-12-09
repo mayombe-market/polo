@@ -15,7 +15,7 @@ const sections = [
     id: "meaning",
     title: "Que signifie Mayombe Market ?",
     content:
-      "Le Mayombe, c'est cette forêt majestueuse qui s'étend au cœur du Congo jusqu'à l'océan Atlantique — symbole de richesse, de vie et d'abondance. Comme elle, notre marché en ligne rassemble une diversité immense de produits, de vendeurs et de clients issus de tout le territoire congolais. Chaque produit sur Mayombe Market raconte une histoire congolaise. Chaque achat crée un lien direct entre un entrepreneur local et un foyer congolais.",
+      "Le Mayombe, c'est cette forêt majestueuse du sud-ouest du Congo, entre Dolisie et l'océan Atlantique — symbole de richesse, de vie et d'abondance. Comme elle, notre marché en ligne rassemble une diversité immense de produits, de vendeurs et de clients issus de tout le territoire congolais. Chaque produit sur Mayombe Market raconte une histoire congolaise. Chaque achat crée un lien direct entre un entrepreneur local et un foyer congolais.",
     gradient: "linear-gradient(135deg, #2d2d4a, #3a3a5c)",
   },
   {
@@ -43,13 +43,13 @@ const strengths = [
   },
   {
     title: "Paiement Mobile Money",
-    desc: "Payez facilement via MTN Mobile Money ou Airtel Money — les moyens de paiement que vous utilisez déjà au quotidien. Aucune carte bancaire requise.",
+    desc: "Payez directement le vendeur via MTN Mobile Money ou Airtel Money, ou en espèces à la livraison quand il le propose. Aucune carte bancaire requise.",
     color: "#3B82F6",
     icon: "📱",
   },
   {
     title: "Livraison à domicile",
-    desc: "Nous livrons partout en République du Congo. Standard, express ou inter-ville : recevez votre commande directement chez vous, à votre quartier.",
+    desc: "Chaque vendeur organise sa livraison : il vous livre chez vous, dans votre quartier, ou vous récupérez le colis à sa boutique. Certains vendeurs livrent aussi dans d'autres villes.",
     color: "#A855F7",
     icon: "🚚",
   },

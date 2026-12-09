@@ -164,6 +164,26 @@ export default function CheckoutPage() {
         return { mtn: allHaveMtn, airtel: allHaveAirtel, noneConfigured, allAcceptCod, loading: false }
     }, [sellerIds, vendorNumbers])
 
+    // Modes de paiement réellement proposés pour ce panier (null = encore en chargement)
+    const availablePayments = useMemo<CheckoutType['payment_method'][] | null>(() => {
+        if (vendorPaymentMethods.loading) return null
+        const list: CheckoutType['payment_method'][] = []
+        if (FEATURES.directVendorPayment && vendorPaymentMethods.mtn) list.push('mobile_money')
+        if (FEATURES.directVendorPayment && vendorPaymentMethods.airtel) list.push('airtel_money')
+        if (FEATURES.cashOnDelivery && vendorPaymentMethods.allAcceptCod) list.push('cod')
+        return list
+    }, [vendorPaymentMethods])
+    const paymentAvailable = (m: string | undefined) => !!availablePayments && availablePayments.includes(m as CheckoutType['payment_method'])
+
+    // Mode choisi indisponible (ex. vendeur sans Mobile Money) → on coche le premier mode proposé,
+    // le plus souvent « Paiement à la livraison ».
+    useEffect(() => {
+        if (!availablePayments || availablePayments.length === 0) return
+        if (!availablePayments.includes(selectedPayment)) {
+            setValue('payment_method', availablePayments[0], { shouldValidate: true })
+        }
+    }, [availablePayments, selectedPayment, setValue])
+
     // Livraison : devis calculé par le serveur pour chaque vendeur du panier
     const [cartDelivery, setCartDelivery] = useState<CartDeliveryQuote | null>(null)
     const [deliveryQuoteLoading, setDeliveryQuoteLoading] = useState(false)
@@ -345,6 +365,9 @@ export default function CheckoutPage() {
 
     const onSubmit = async (formData: CheckoutType) => {
         if (cart.length === 0) return alert("Votre panier est vide")
+        if (availablePayments && !availablePayments.includes(formData.payment_method)) {
+            return alert('Choisissez un mode de paiement proposé pour ce panier.')
+        }
 
         if (sellerIds.length > 0 && !sellerCitiesReady) {
             alert('Chargement des informations vendeurs… Réessayez dans une seconde.')
@@ -1324,7 +1347,7 @@ export default function CheckoutPage() {
                             )}
 
                             {/* Aucun vendeur n'a configuré de numéro de paiement mobile */}
-                            {!vendorPaymentMethods.loading && vendorPaymentMethods.noneConfigured && (
+                            {!vendorPaymentMethods.loading && vendorPaymentMethods.noneConfigured && paymentAvailable('cod') && (
                                 <div className="rounded-3xl border-2 border-amber-200 dark:border-amber-700/30 bg-amber-50 dark:bg-amber-500/5 p-5">
                                     <p className="text-xs font-black text-amber-800 dark:text-amber-300 mb-1">Paiement mobile non disponible</p>
                                     <p className="text-[10px] text-amber-700 dark:text-amber-400 leading-relaxed mb-3">
@@ -1405,7 +1428,19 @@ export default function CheckoutPage() {
                             )}
 
                             {/* INSTRUCTIONS COD */}
-                            {FEATURES.cashOnDelivery && selectedPayment === 'cod' && !vendorPaymentMethods.loading && (
+                            {/* Aucun mode de paiement commun (vendeur sans Mobile Money qui refuse le cash) */}
+                            {availablePayments && availablePayments.length === 0 && (
+                                <div className="rounded-3xl border-2 border-amber-200 dark:border-amber-700/30 bg-amber-50 dark:bg-amber-500/5 p-5">
+                                    <p className="text-xs font-black text-amber-800 dark:text-amber-300 mb-1">Aucun mode de paiement disponible</p>
+                                    <p className="text-[11px] text-amber-700 dark:text-amber-400 leading-relaxed">
+                                        {sellerIds.length > 1
+                                            ? 'Les vendeurs de votre panier n’acceptent pas le même mode de paiement. Passez une commande séparée pour chaque vendeur.'
+                                            : 'Ce vendeur n’accepte pas encore de paiement sur le site. Contactez-le via WhatsApp.'}
+                                    </p>
+                                </div>
+                            )}
+
+                            {FEATURES.cashOnDelivery && selectedPayment === 'cod' && paymentAvailable('cod') && (
                                 <div className="mt-1 rounded-3xl border-2 border-amber-200 dark:border-amber-700/40 overflow-hidden">
                                     <div className="px-5 py-4 flex items-center justify-between bg-amber-500">
                                         <div>
@@ -1425,7 +1460,7 @@ export default function CheckoutPage() {
                                             { n: '1', text: 'Confirmez la commande — aucun paiement immédiat requis' },
                                             { n: '2', text: 'Le vendeur accepte et prépare votre commande' },
                                             { n: '3', text: 'Un code de livraison à 6 caractères vous sera communiqué' },
-                                            { n: '4', text: 'Montrez le code au livreur et payez en cash à la réception' },
+                                            { n: '4', text: 'À la réception, payez en cash puis donnez votre code au vendeur' },
                                         ].map(step => (
                                             <div key={step.n} className="flex items-start gap-3">
                                                 <div className="w-5 h-5 rounded-full text-white text-[9px] font-black flex items-center justify-center flex-shrink-0 mt-0.5 bg-amber-500">{step.n}</div>
@@ -1443,7 +1478,7 @@ export default function CheckoutPage() {
                             )}
 
                             {/* INSTRUCTIONS PAIEMENT MOBILE (MTN ou Airtel) */}
-                            {FEATURES.directVendorPayment && (selectedPayment === 'mobile_money' || selectedPayment === 'airtel_money') && !vendorPaymentMethods.loading && (
+                            {FEATURES.directVendorPayment && (selectedPayment === 'mobile_money' || selectedPayment === 'airtel_money') && paymentAvailable(selectedPayment) && (
                                 <div className={`mt-1 rounded-3xl border-2 overflow-hidden ${selectedPayment === 'airtel_money' ? 'border-red-200 dark:border-red-700/40' : 'border-yellow-200 dark:border-yellow-700/40'}`}>
                                     <div className={`px-5 py-4 flex items-center justify-between ${selectedPayment === 'airtel_money' ? 'bg-red-500' : 'bg-yellow-400'}`}>
                                         <div>
@@ -1485,7 +1520,9 @@ export default function CheckoutPage() {
                                 </div>
                             )}
 
-                            <MobileMoneyTrustLine className="mt-1 text-slate-600 dark:text-slate-400" />
+                            {(selectedPayment === 'mobile_money' || selectedPayment === 'airtel_money') && paymentAvailable(selectedPayment) && (
+                                <MobileMoneyTrustLine className="mt-1 text-slate-600 dark:text-slate-400" />
+                            )}
                         </div>
 
                         <button
@@ -1494,6 +1531,7 @@ export default function CheckoutPage() {
                                 loading ||
                                 cart.length === 0 ||
                                 (sellerIds.length > 0 && (!sellerCitiesReady || vendorPaymentMethods.loading)) ||
+                                (!!availablePayments && !paymentAvailable(selectedPayment)) ||
                                 (isPatisserieOrder && !buyerGps) ||
                                 (!isPatisserieOrder && (!selectedDelivery || (selectedDelivery === 'vendor_delivery' && deliveryQuoteLoading)))
                             }

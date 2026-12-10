@@ -455,8 +455,8 @@ function LandingFooter() {
                             ))}
                         </div>
                         <p className="text-[10px] font-bold uppercase tracking-widest text-white/25 mb-2">Contact</p>
-                        <a href="mailto:contact@mayombe-market.com" className="text-xs hover:underline" style={{ color: '#CA8A04' }}>
-                            contact@mayombe-market.com
+                        <a href="mailto:mayombemarket@gmail.com" className="text-xs hover:underline" style={{ color: '#CA8A04' }}>
+                            mayombemarket@gmail.com
                         </a>
                     </div>
                 </div>

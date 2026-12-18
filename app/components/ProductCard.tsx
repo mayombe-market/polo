@@ -20,6 +20,7 @@ import { catalogImageUrl } from '@/lib/heroImageUrl'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { ShoppingBag, Flame, Sparkles, PackageX } from 'lucide-react'
 import LikeButton from './LikeButton'
+import ProductCityLine from './ProductCityLine'
 import { isPromoActive, getPromoPrice, getPromoTimeRemaining } from '@/lib/promo'
 import { normalizeProductImageUrl } from '@/lib/resolveProductImageUrl'
 import { formatNumber } from '@/lib/formatNumber'
@@ -293,6 +294,7 @@ function ProductCardInner({
                         />
                     </div>
                 </div>
+                <ProductCityLine productId={product.id} className="mt-2.5" />
             </div>
         </Link>
     )

@@ -9,6 +9,7 @@ import { normalizeProductImageUrl } from '@/lib/resolveProductImageUrl'
 import type { ProductCardProduct } from '@/app/components/ProductCard'
 import { formatNumber } from '@/lib/formatNumber'
 import { rememberProductPreview } from '@/lib/productPreview'
+import ProductCityLine from '@/app/components/ProductCityLine'
 
 const PLACEHOLDER_IMG = '/placeholder-image.svg'
 
@@ -126,6 +127,7 @@ export default function TrendProductCard({ product, aboveFold = false }: TrendPr
                             <span className="text-sm font-bold">FCFA</span>
                         </p>
                     )}
+                    <ProductCityLine productId={product.id} className="mt-2" />
                 </div>
             </div>
         </Link>

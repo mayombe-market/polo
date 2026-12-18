@@ -278,7 +278,7 @@ export const CGU_ARTICLES: LegalArticle[] = [
         title: 'Coordonnées et notifications',
         color: '#E8A838',
         items: [
-            'Vous pouvez nous contacter par e-mail à l\u2019adresse : contact@mayombe-market.com, ou via les formulaires de contact disponibles sur la Marketplace.',
+            'Vous pouvez nous contacter par e-mail à l\u2019adresse : mayombemarket@gmail.com, ou via les formulaires de contact disponibles sur la Marketplace.',
             'Vous consentez à recevoir des avis et notifications par voie électronique. Nous pouvons communiquer avec vous en publiant des avis sur la Marketplace ou en vous envoyant un e-mail à l\u2019adresse enregistrée sur votre compte.',
             'Toutes les communications électroniques seront considérées comme des notifications écrites dûment reçues.',
         ],

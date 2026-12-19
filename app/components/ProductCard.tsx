@@ -44,6 +44,11 @@ export interface ProductCardProduct {
     promo_start_date?: string | null
     promo_end_date?: string | null
     views_count?: number | null
+    /** Nom de la boutique (classement de l'accueil) */
+    shop_label?: string | null
+    /** Vrais avis clients : moyenne et nombre */
+    rating_avg?: number | null
+    rating_count?: number | null
     created_at?: string | null
     /** Prix barré — fonctionnalité pro/premium */
     compare_price?: number | null

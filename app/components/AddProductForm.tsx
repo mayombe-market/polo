@@ -7,7 +7,7 @@
  * - **Verrou d’envoi** (`publishingLockRef`) : empêche deux soumissions simultanées avant que React n’ait peint `loading`.
  * - **Identifiant de run** (`publishRunIdRef` + `ownsPublishUi`) : si des opérations async se chevauchaient, seul le run actif
  *   réinitialise la barre de progression / `loading` dans le `finally` (évite courses sur l’état UI).
- * - **Uploads images** : `uploadImages` (lib/uploadImage.ts) — compression puis envoi binaire direct navigateur → Cloudinary (signature via `/api/upload/sign`), 2 à la fois, progression réelle.
+ * - **Uploads images** : `uploadImages` (lib/uploadImage.ts) — compression puis envoi binaire direct navigateur → Cloudinary (signature via `/api/upload/sign`), 2 à la fois (1 sur réseau lent), nouveaux essais automatiques, photos déjà envoyées gardées entre deux « Publier », progression réelle.
  * - **createProduct (Server Action)** : `callCreateProductWithRetries` relance uniquement sur **timeout**, pas sur erreur métier
  *   renvoyée dans `{ error: string }` (évite doublons involontaires).
  * - **Feedback** : libellés d’étape (`publishLabel`) + barre de progression ; entrées fichier désactivées pendant `loading`.
@@ -1304,7 +1304,7 @@ export default function AddProductForm({
 
             setPublishLabel('Préparation…')
 
-            // ── Photos : compression + envoi direct à Cloudinary, 2 à la fois ─────
+            // ── Photos : compression + envoi direct à Cloudinary (2 à la fois, 1 si réseau faible) ─────
             const galleryIndexed = gallery.filter((f): f is File => f !== null)
             const filesToSend = [mainImage!, ...galleryIndexed]
             setPublishProgress(10)
@@ -1313,11 +1313,26 @@ export default function AddProductForm({
             let mainUrl: string
             const galleryUrls: string[] = []
             try {
-                const urls = await uploadImages(filesToSend, (fraction, done, total) => {
-                    if (!ownsPublishUi()) return
-                    setPublishProgress(10 + Math.round(fraction * 70))
-                    setPublishLabel(`Envoi des photos… ${done}/${total} · ${Math.round(fraction * 100)} %`)
-                })
+                let notice: string | null = null
+                let last = { fraction: 0, done: 0, total: filesToSend.length }
+                const showLabel = () => {
+                    const base = `Envoi des photos… ${last.done}/${last.total} · ${Math.round(last.fraction * 100)} %`
+                    setPublishLabel(notice ? `${notice} (${last.done}/${last.total})` : base)
+                }
+                const urls = await uploadImages(
+                    filesToSend,
+                    (fraction, done, total) => {
+                        if (!ownsPublishUi()) return
+                        last = { fraction, done, total }
+                        setPublishProgress(10 + Math.round(fraction * 70))
+                        showLabel()
+                    },
+                    message => {
+                        if (!ownsPublishUi()) return
+                        notice = message
+                        showLabel()
+                    },
+                )
                 if (!ownsPublishUi()) return
                 mainUrl = urls[0]
                 galleryUrls.push(...urls.slice(1))

@@ -67,26 +67,27 @@ describe('uploadImage — envoi direct Cloudinary', () => {
         expect(progress).toEqual([0.5, 1])
     })
 
-    it('connexion bloquée 30 s : abandon puis 1 nouvel essai qui réussit', async () => {
+    it('connexion bloquée 30 s : abandon puis nouvel essai (après 2 s de pause) qui réussit', async () => {
         vi.useFakeTimers()
         script = ['stall', 'ok']
         const { uploadImage, UPLOAD_STALL_TIMEOUT_MS } = await import('@/lib/uploadImage')
         const p = uploadImage(img('b.jpg'))
         await vi.advanceTimersByTimeAsync(UPLOAD_STALL_TIMEOUT_MS + 100)
-        await vi.advanceTimersByTimeAsync(100)
+        await vi.advanceTimersByTimeAsync(2_000 + 100)
         await expect(p).resolves.toContain('b.jpg')
         expect(sent).toHaveLength(2)
     })
 
-    it('connexion bloquée deux fois : message clair, pas d’attente infinie', async () => {
+    it('connexion bloquée à chaque essai : message clair après 4 essais, pas d’attente infinie', async () => {
         vi.useFakeTimers()
-        script = ['stall', 'stall']
+        script = ['stall', 'stall', 'stall', 'stall']
         const { uploadImage, UPLOAD_STALL_TIMEOUT_MS } = await import('@/lib/uploadImage')
         const p = uploadImage(img('c.jpg'))
         const assertion = expect(p).rejects.toThrow('Connexion trop lente')
-        await vi.advanceTimersByTimeAsync(2 * UPLOAD_STALL_TIMEOUT_MS + 500)
+        // 4 × 30 s bloqués + pauses de 2 s, 5 s et 10 s entre les essais
+        await vi.advanceTimersByTimeAsync(4 * UPLOAD_STALL_TIMEOUT_MS + 17_000 + 500)
         await assertion
-        expect(sent).toHaveLength(2)
+        expect(sent).toHaveLength(4)
     })
 
     it('photo refusée (trop lourde) : pas de nouvel essai inutile', async () => {

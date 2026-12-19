@@ -10,7 +10,11 @@ const COMPRESS_TIMEOUT_BIG_MS = 180_000
 /** Limite du service photo (Cloudinary) : au-delà, l'envoi serait refusé après un long transfert. */
 const MAX_SEND_BYTES = 10 * 1024 * 1024
 const SIGNATURE_REUSE_MS = 30 * 60_000
-const MAX_ATTEMPTS = 2
+/** Réseau faible : chaque photo est retentée jusqu'à 4 fois, avec une pause qui s'allonge. */
+const MAX_ATTEMPTS = 4
+const RETRY_DELAYS_MS = [2_000, 5_000, 10_000]
+/** Réseau coupé (mode avion, plus de data) : on attend son retour jusqu'à 60 s avant de réessayer. */
+const WAIT_ONLINE_MAX_MS = 60_000
 
 export class UploadError extends Error {
     constructor(message: string, readonly retryable: boolean) {
@@ -21,7 +25,13 @@ export class UploadError extends Error {
 let cachedSignature: { at: number; value: Promise<Signature> } | null = null
 
 async function fetchSignature(): Promise<Signature> {
-    const res = await fetch('/api/upload/sign', { method: 'POST', credentials: 'same-origin' })
+    let res: Response
+    try {
+        res = await fetch('/api/upload/sign', { method: 'POST', credentials: 'same-origin' })
+    } catch {
+        // Coupure réseau avant même l'envoi : on pourra réessayer
+        throw new UploadError('Connexion perdue pendant la préparation de l’envoi.', true)
+    }
     const body = await res.json().catch(() => ({}))
     if (res.status === 401) throw new UploadError('Session expirée : reconnectez-vous puis réessayez.', false)
     if (!res.ok) throw new UploadError(body.error || `Envoi d’images indisponible (${res.status}).`, false)
@@ -60,6 +70,56 @@ async function compress(file: File): Promise<File> {
     }
     return out
 }
+
+/**
+ * Mémoire de l'envoi, par photo choisie (même objet File) :
+ * si le vendeur appuie de nouveau sur « Publier », les photos déjà arrivées ne repartent pas,
+ * et celles déjà allégées ne sont pas recompressées (long sur un petit téléphone).
+ */
+const sentUrls = new WeakMap<File, string>()
+const compressed = new WeakMap<File, Promise<File>>()
+
+function compressOnce(file: File): Promise<File> {
+    let p = compressed.get(file)
+    if (!p) {
+        p = compress(file)
+        compressed.set(file, p)
+        p.catch(() => compressed.delete(file))
+    }
+    return p
+}
+
+function sleep(ms: number) {
+    return new Promise<void>(resolve => setTimeout(resolve, ms))
+}
+
+function isOffline(): boolean {
+    return typeof navigator !== 'undefined' && navigator.onLine === false
+}
+
+/** Attend le retour du réseau (ou au plus `maxMs`). */
+function waitForOnline(maxMs: number): Promise<void> {
+    if (!isOffline() || typeof window === 'undefined') return Promise.resolve()
+    return new Promise(resolve => {
+        const done = () => {
+            clearTimeout(timer)
+            window.removeEventListener('online', done)
+            resolve()
+        }
+        const timer = setTimeout(done, maxMs)
+        window.addEventListener('online', done)
+    })
+}
+
+/** Connexion lente annoncée par le téléphone (2G/3G, économiseur de données). */
+function isSlowConnection(): boolean {
+    if (typeof navigator === 'undefined') return false
+    const c = (navigator as Navigator & { connection?: { effectiveType?: string; saveData?: boolean } }).connection
+    if (!c) return false
+    return c.saveData === true || ['slow-2g', '2g', '3g'].includes(c.effectiveType || '')
+}
+
+export type UploadNotice = (message: string | null) => void
 
 function sendOnce(file: File, sig: Signature, onProgress?: (fraction: number) => void): Promise<string> {
     return new Promise((resolve, reject) => {
@@ -119,11 +179,20 @@ function sendOnce(file: File, sig: Signature, onProgress?: (fraction: number) =>
  * Compresse puis envoie une photo directement du navigateur à Cloudinary (envoi binaire, sans passer par le serveur).
  * `onProgress` reçoit une fraction 0 → 1.
  */
-export async function uploadImage(file: File, onProgress?: (fraction: number) => void): Promise<string> {
+export async function uploadImage(
+    file: File,
+    onProgress?: (fraction: number) => void,
+    onNotice?: UploadNotice,
+): Promise<string> {
+    const already = sentUrls.get(file)
+    if (already) {
+        onProgress?.(1)
+        return already
+    }
     if (!file.type.startsWith('image/') && !/\.(heic|heif)$/i.test(file.name)) {
         throw new UploadError('Ce fichier n’est pas une image.', false)
     }
-    const prepared = await compress(file)
+    const prepared = await compressOnce(file)
     if (prepared.size > MAX_SEND_BYTES) {
         const mb = (prepared.size / (1024 * 1024)).toFixed(1).replace('.', ',')
         throw new UploadError(
@@ -134,45 +203,77 @@ export async function uploadImage(file: File, onProgress?: (fraction: number) =>
     let lastError: unknown
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
         try {
+            if (isOffline()) {
+                onNotice?.('Réseau coupé : on attend qu’il revienne…')
+                await waitForOnline(WAIT_ONLINE_MAX_MS)
+                onNotice?.(null)
+            }
             const sig = await getSignature()
-            return await sendOnce(prepared, sig, onProgress)
+            const url = await sendOnce(prepared, sig, onProgress)
+            sentUrls.set(file, url)
+            onNotice?.(null)
+            return url
         } catch (e) {
             lastError = e
-            if (!(e instanceof UploadError) || !e.retryable) break
+            if (!(e instanceof UploadError) || !e.retryable || attempt === MAX_ATTEMPTS) break
             onProgress?.(0)
+            onNotice?.(`Réseau faible : nouvel essai automatique (${attempt + 1}/${MAX_ATTEMPTS})…`)
+            await sleep(RETRY_DELAYS_MS[attempt - 1] ?? 10_000)
         }
     }
+    onNotice?.(null)
     throw lastError instanceof Error ? lastError : new UploadError('Échec de l’envoi de la photo.', false)
 }
 
 /**
- * Envoie plusieurs photos, 2 à la fois, en gardant l'ordre. `onProgress(fraction, terminées, total)`.
+ * Envoie plusieurs photos en gardant l'ordre : 2 à la fois, ou 1 à la fois sur connexion lente
+ * (ou dès qu'une photo a eu du mal). `onProgress(fraction, terminées, total)`.
+ * En cas d'échec, les photos déjà arrivées sont gardées : un nouvel essai n'envoie que les manquantes.
  */
 export async function uploadImages(
     files: File[],
     onProgress?: (fraction: number, done: number, total: number) => void,
+    onNotice?: UploadNotice,
 ): Promise<string[]> {
-    const fractions = files.map(() => 0)
-    let done = 0
+    const fractions: number[] = files.map(f => (sentUrls.has(f) ? 1 : 0))
+    let done = fractions.filter(f => f === 1).length
     const report = () => onProgress?.(fractions.reduce((a, b) => a + b, 0) / Math.max(1, files.length), done, files.length)
     const results: string[] = new Array(files.length)
     let next = 0
     let failed = false
-    const worker = async () => {
+    let struggling = isSlowConnection()
+    const notice: UploadNotice = m => {
+        if (m) struggling = true
+        onNotice?.(m)
+    }
+    const worker = async (lane: number) => {
         while (!failed && next < files.length) {
+            // 2e file d'envoi en pause tant que le réseau peine : une photo à la fois passe mieux
+            if (lane > 0 && struggling) return
             const i = next++
             try {
-                results[i] = await uploadImage(files[i], f => { fractions[i] = f; report() })
+                results[i] = await uploadImage(files[i], f => { fractions[i] = f; report() }, notice)
             } catch (e) {
                 failed = true
                 throw e
             }
             fractions[i] = 1
-            done++
+            done = fractions.filter(f => f === 1).length
             report()
         }
     }
     report()
-    await Promise.all([worker(), worker()])
+    try {
+        await Promise.all([worker(0), worker(1)])
+    } catch (e) {
+        const sent = files.filter(f => sentUrls.has(f)).length
+        if (e instanceof UploadError && e.retryable && sent > 0 && files.length > 1) {
+            throw new UploadError(
+                `${e.message}\n\n${sent} photo${sent > 1 ? 's' : ''} sur ${files.length} ${sent > 1 ? 'sont' : 'est'} déjà envoyée${sent > 1 ? 's' : ''} : au prochain essai, seules les autres partiront.`,
+                true,
+            )
+        }
+        throw e
+    }
     return results
 }

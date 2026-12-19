@@ -31,13 +31,14 @@ function resolveImageSrc(p: ProductCardProduct): string {
     return PLACEHOLDER_IMG
 }
 
-function FiveGoldStars() {
+/** Étoiles réelles (moyenne des avis, arrondie à la demi-étoile près visuellement par remplissage). */
+function RatingStars({ value }: { value: number }) {
     return (
         <div className="flex shrink-0 items-center gap-px" aria-hidden="true">
             {Array.from({ length: 5 }).map((_, i) => (
                 <svg
                     key={i}
-                    className="h-3 w-3 text-[#eab308]"
+                    className={`h-3 w-3 ${value >= i + 0.5 ? 'text-[#eab308]' : 'text-neutral-300 dark:text-neutral-600'}`}
                     viewBox="0 0 24 24"
                     fill="currentColor"
                 >
@@ -75,6 +76,9 @@ export default function TrendProductCard({ product, aboveFold = false }: TrendPr
     const views = typeof product.views_count === 'number' && Number.isFinite(product.views_count) ? product.views_count : 0
     const socialLabel =
         views > 0 ? `${formatNumber(views)} vues` : 'Nouveau sur Mayombe'
+    const ratingCount = typeof product.rating_count === 'number' ? product.rating_count : 0
+    const ratingAvg = typeof product.rating_avg === 'number' ? product.rating_avg : 0
+    const shopLabel = product.shop_label?.trim() || ''
 
     return (
         <Link
@@ -100,15 +104,22 @@ export default function TrendProductCard({ product, aboveFold = false }: TrendPr
                 </h3>
 
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <FiveGoldStars />
+                    {ratingCount > 0 && (
+                        <>
+                            <RatingStars value={ratingAvg} />
+                            <span className="text-[11px] font-semibold text-neutral-700 dark:text-neutral-300">
+                                {ratingAvg.toLocaleString('fr-FR')} ({ratingCount} avis)
+                            </span>
+                        </>
+                    )}
                     <span className="text-[11px] text-neutral-500 dark:text-neutral-400">{socialLabel}</span>
                 </div>
 
-                <p className="mt-2 text-[11px] leading-snug text-neutral-700 dark:text-neutral-300">
-                    Produit{' '}
-                    <span className="font-bold text-neutral-900 dark:text-white">Mayombe Market</span>{' '}
-                    <span className="font-medium text-sky-600 dark:text-sky-400">fidélité récompensée</span>
-                </p>
+                {shopLabel && (
+                    <p className="mt-2 truncate text-[11px] leading-snug text-neutral-700 dark:text-neutral-300">
+                        Boutique <span className="font-bold text-neutral-900 dark:text-white">{shopLabel}</span>
+                    </p>
+                )}
 
                 <div className="mt-auto pt-3">
                     {hasPromo ? (

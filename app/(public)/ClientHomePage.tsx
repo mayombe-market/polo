@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import ProductCard from '@/app/components/ProductCard'
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
@@ -52,6 +52,11 @@ interface ClientHomePageProps {
     tileCampaigns: TileCampaign[]
     categories: any[]
     newProducts: any[]
+    /** Nouveautés écartées de la 1re page (règle « 2 par boutique ») : montrées au « Voir plus » */
+    newProductsQueue?: any[]
+    /** Position dans la base où reprendre au-delà des nouveautés déjà lues */
+    newProductsDbOffset?: number
+    newProductsDbHasMore?: boolean
     /** Nombre de nouveautés chargées au départ (et à chaque « Voir plus ») */
     newProductsPageSize?: number
     sideHighlightPair: [any, any] | null
@@ -81,6 +86,9 @@ export default function ClientHomePage({
     tileCampaigns,
     categories,
     newProducts,
+    newProductsQueue = [],
+    newProductsDbOffset,
+    newProductsDbHasMore,
     newProductsPageSize = 20,
     sideHighlightPair,
     spotlightPair,
@@ -96,40 +104,49 @@ export default function ClientHomePage({
 
     // Load-more nouveautés
     const [displayedNewProducts, setDisplayedNewProducts] = useState<any[]>(() => newProducts.slice(0, newProductsPageSize))
-    const [newProductsOffset, setNewProductsOffset] = useState(newProducts.length)
+    const queueRef = useRef<any[]>([...newProducts.slice(newProductsPageSize), ...newProductsQueue])
+    const dbOffsetRef = useRef<number>(newProductsDbOffset ?? newProducts.length)
+    const dbHasMoreRef = useRef<boolean>(newProductsDbHasMore ?? newProducts.length >= newProductsPageSize)
     const [loadingMore, setLoadingMore] = useState(false)
-    const [hasMoreNewProducts, setHasMoreNewProducts] = useState(newProducts.length >= newProductsPageSize)
+    const [hasMoreNewProducts, setHasMoreNewProducts] = useState(queueRef.current.length > 0 || dbHasMoreRef.current)
 
     const loadMoreNewProducts = useCallback(async () => {
         setLoadingMore(true)
         try {
-            const supabase = getSupabaseBrowserClient()
-            const { data, error } = await supabase
-                .from('products')
-                .select('id, name, price, description, img, images_gallery, category, stock_quantity, has_stock, seller_id, promo_percentage, promo_start_date, promo_end_date, created_at')
-                .neq('category', 'Immobilier')
-                .order('created_at', { ascending: false })
-                .range(newProductsOffset, newProductsOffset + newProductsPageSize - 1)
+            // D'abord les nouveautés déjà lues mais écartées de la 1re page, puis la suite en base
+            const batch = queueRef.current.splice(0, newProductsPageSize)
+            if (batch.length < newProductsPageSize && dbHasMoreRef.current) {
+                const need = newProductsPageSize - batch.length
+                const supabase = getSupabaseBrowserClient()
+                const { data, error } = await supabase
+                    .from('products')
+                    .select('id, name, price, description, img, images_gallery, category, stock_quantity, has_stock, seller_id, promo_percentage, promo_start_date, promo_end_date, created_at')
+                    .neq('category', 'Immobilier')
+                    .order('created_at', { ascending: false })
+                    .range(dbOffsetRef.current, dbOffsetRef.current + need - 1)
 
-            if (error) {
-                console.error('[loadMore] Erreur:', error.message)
-                return
+                if (error) {
+                    console.error('[loadMore] Erreur:', error.message)
+                } else {
+                    const rows = data || []
+                    dbOffsetRef.current += rows.length
+                    if (rows.length < need) dbHasMoreRef.current = false
+                    batch.push(...rows)
+                }
             }
-
-            const moreProducts = data || []
-            if (moreProducts.length > 0) {
-                setDisplayedNewProducts(prev => [...prev, ...moreProducts])
-                setNewProductsOffset(prev => prev + moreProducts.length)
+            if (batch.length > 0) {
+                setDisplayedNewProducts(prev => {
+                    const seen = new Set(prev.map(p => p.id))
+                    return [...prev, ...batch.filter(p => !seen.has(p.id))]
+                })
             }
-            if (moreProducts.length < newProductsPageSize) {
-                setHasMoreNewProducts(false)
-            }
+            setHasMoreNewProducts(queueRef.current.length > 0 || dbHasMoreRef.current)
         } catch (err) {
             console.error('[loadMore] Erreur:', err)
         } finally {
             setLoadingMore(false)
         }
-    }, [newProductsOffset, newProductsPageSize])
+    }, [newProductsPageSize])
 
     const safeHeroSlides = useMemo(() => (Array.isArray(heroSlides) ? heroSlides : []), [heroSlides])
     const safeTileCampaigns = useMemo(

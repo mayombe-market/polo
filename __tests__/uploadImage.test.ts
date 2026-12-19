@@ -44,6 +44,8 @@ let signCalls = 0
 beforeEach(async () => {
     script = []; sent = []; active = 0; maxActive = 0; signCalls = 0
     vi.stubGlobal('XMLHttpRequest', FakeXHR)
+    // Empreinte de la photo : version instantanée (le vrai calcul passe par un fil natif, hors horloge simulée)
+    vi.stubGlobal('crypto', { subtle: { digest: async () => new Uint8Array(32).fill(7).buffer } })
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
         expect(url).toBe('/api/upload/sign')
         signCalls++
@@ -113,13 +115,13 @@ describe('uploadImage — envoi direct Cloudinary', () => {
 })
 
 describe('uploadImages — plusieurs photos', () => {
-    it('garde l’ordre, 2 envois max en même temps, une seule demande de signature', async () => {
+    it('garde l’ordre, 2 envois max en même temps, une signature par photo (nom fixe = pas de doublon)', async () => {
         const { uploadImages } = await import('@/lib/uploadImage')
         const updates: Array<[number, number, number]> = []
         const urls = await uploadImages(['1.jpg', '2.jpg', '3.jpg', '4.jpg', '5.jpg'].map(img), (f, d, t) => updates.push([f, d, t]))
         expect(urls.map(u => u.split('/').pop())).toEqual(['1.jpg', '2.jpg', '3.jpg', '4.jpg', '5.jpg'])
         expect(maxActive).toBe(2)
-        expect(signCalls).toBe(1)
+        expect(signCalls).toBe(5)
         expect(updates.at(-1)).toEqual([1, 5, 5])
         expect(updates.some(([f]) => f > 0 && f < 1)).toBe(true)
     })

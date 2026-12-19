@@ -7,7 +7,7 @@
  * - **Verrou d’envoi** (`publishingLockRef`) : empêche deux soumissions simultanées avant que React n’ait peint `loading`.
  * - **Identifiant de run** (`publishRunIdRef` + `ownsPublishUi`) : si des opérations async se chevauchaient, seul le run actif
  *   réinitialise la barre de progression / `loading` dans le `finally` (évite courses sur l’état UI).
- * - **Uploads images** : `uploadImages` (lib/uploadImage.ts) — compression puis envoi binaire direct navigateur → Cloudinary (signature via `/api/upload/sign`), 2 à la fois (1 sur réseau lent), nouveaux essais automatiques, photos déjà envoyées gardées entre deux « Publier », progression réelle.
+ * - **Uploads images** : `uploadImages` (lib/uploadImage.ts) — compression puis envoi binaire direct navigateur → Cloudinary (signature via `/api/upload/sign`), 2 à la fois (1 sur réseau lent), reprise automatique (directe puis par le site), photos déjà envoyées gardées entre deux « Publier », progression réelle.
  * - **createProduct (Server Action)** : `callCreateProductWithRetries` relance uniquement sur **timeout**, pas sur erreur métier
  *   renvoyée dans `{ error: string }` (évite doublons involontaires).
  * - **Feedback** : libellés d’étape (`publishLabel`) + barre de progression ; entrées fichier désactivées pendant `loading`.
@@ -1317,7 +1317,7 @@ export default function AddProductForm({
                 let last = { fraction: 0, done: 0, total: filesToSend.length }
                 const showLabel = () => {
                     const base = `Envoi des photos… ${last.done}/${last.total} · ${Math.round(last.fraction * 100)} %`
-                    setPublishLabel(notice ? `${notice} (${last.done}/${last.total})` : base)
+                    setPublishLabel(notice ? `${notice} · ${last.done}/${last.total} photo${last.total > 1 ? 's' : ''} envoyée${last.done > 1 ? 's' : ''}` : base)
                 }
                 const urls = await uploadImages(
                     filesToSend,

@@ -235,3 +235,165 @@ export async function adminSendVendorEmailPreview(kind: VendorEmailKind): Promis
     })
     return r.ok ? { success: true, to: auth.email } : { error: `Échec de l’envoi : ${r.error}` }
 }
+
+/* ─────────────── Suivi des e-mails par vendeur (reçu / ouvert / cliqué) ─────────────── */
+
+export type MailState = 'sent' | 'delivered' | 'opened' | 'clicked' | 'bounced' | 'spam' | 'delayed' | 'unknown'
+
+export interface VendorMailItem {
+    subject: string
+    sent_at: string
+    state: MailState
+    /** true si l'ouverture n'était pas encore suivie lors de l'envoi (avant le 19/12/2026 pour Resend) */
+    open_untracked: boolean
+}
+
+export interface VendorMailTrackingRow {
+    vendor_id: string
+    name: string
+    email: string
+    received: number
+    opened: number
+    clicked: number
+    failed: number
+    last_opened_at: string | null
+    mails: VendorMailItem[]
+}
+
+export interface VendorMailTracking {
+    rows: VendorMailTrackingRow[]
+    since: string
+    partial: boolean
+}
+
+/** Suivi des ouvertures activé sur le domaine Resend le 19/12/2026 (10 h 40 UTC environ). */
+const RESEND_OPEN_TRACKING_FROM = '2026-12-19T10:40:00Z'
+const TRACKING_DAYS = 90
+
+const RESEND_STATE: Record<string, MailState> = {
+    sent: 'sent', delivered: 'delivered', delivery_delayed: 'delayed', opened: 'opened', clicked: 'clicked',
+    bounced: 'bounced', complained: 'spam', failed: 'bounced',
+}
+
+const BREVO_SUBJECT: Partial<Record<VendorEmailKind, string>> = {
+    first_product: 'Publiez votre premier produit',
+    weekly_vendor: 'Résumé de la semaine',
+    ad_pending_reminder: 'Rappel : votre publicité attend',
+    ad_approved: 'Votre publicité est validée',
+    ad_rejected: 'Votre publicité n’a pas été validée',
+}
+
+const RANK_STATE: Record<MailState, number> = {
+    unknown: 0, sent: 1, delayed: 1, delivered: 2, opened: 3, clicked: 4, bounced: 0, spam: 0,
+}
+
+/** Date Resend « 2026-12-19 10:21:52.703000+00 » → millisecondes (NaN si illisible). */
+function resendTime(d: string): number {
+    return new Date(String(d).trim().replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00')).getTime()
+}
+
+/** Liste des e-mails Resend des `days` derniers jours (pages de 100, 10 pages max). */
+async function listResendEmails(days: number): Promise<{ list: { to: string[]; subject: string; created_at: string; last_event: string }[]; partial: boolean }> {
+    const key = process.env.RESEND_API_KEY
+    if (!key) return { list: [], partial: true }
+    const limitDate = Date.now() - days * 86_400_000
+    const list: { to: string[]; subject: string; created_at: string; last_event: string }[] = []
+    let after: string | null = null
+    for (let page = 0; page < 10; page++) {
+        const url = `https://api.resend.com/emails?limit=100${after ? `&after=${encodeURIComponent(after)}` : ''}`
+        const res = await fetch(url, { headers: { Authorization: `Bearer ${key}` }, cache: 'no-store', signal: AbortSignal.timeout(8_000) }).catch(() => null)
+        if (!res || !res.ok) return { list, partial: true }
+        const body = (await res.json().catch(() => ({}))) as { data?: any[]; has_more?: boolean }
+        const data = body.data || []
+        for (const e of data) {
+            list.push({ to: Array.isArray(e.to) ? e.to : [e.to], subject: String(e.subject || ''), created_at: String(e.created_at || ''), last_event: String(e.last_event || 'sent') })
+        }
+        const last = data[data.length - 1]
+        if (!body.has_more || !last || resendTime(String(last.created_at)) < limitDate) break
+        after = last.id
+    }
+    return { list: list.filter(e => resendTime(e.created_at) >= limitDate), partial: false }
+}
+
+const toIso = (d: string) => {
+    const t = resendTime(d)
+    return Number.isNaN(t) ? d : new Date(t).toISOString()
+}
+
+/** Pour chaque vendeur : e-mails reçus, ouverts, cliqués (Resend + Brevo), sur 90 jours. */
+export async function adminGetVendorMailTracking(): Promise<VendorMailTracking | { error: string }> {
+    const auth = await requireAdmin()
+    if ('error' in auth) return auth
+    const svc = getServiceClient()
+
+    const { data: vendors } = await svc
+        .from('profiles')
+        .select('id, email, first_name, last_name, shop_name, store_name')
+        .eq('role', 'vendor')
+    const byEmail = new Map<string, VendorMailTrackingRow>()
+    const byId = new Map<string, VendorMailTrackingRow>()
+    for (const v of (vendors || []) as any[]) {
+        const email = String(v.email || '').trim().toLowerCase()
+        const name = (v.shop_name || v.store_name || [v.first_name, v.last_name].filter(Boolean).join(' ') || email).trim()
+        const row: VendorMailTrackingRow = { vendor_id: v.id, name, email, received: 0, opened: 0, clicked: 0, failed: 0, last_opened_at: null, mails: [] }
+        byId.set(v.id, row)
+        if (email) byEmail.set(email, row)
+    }
+
+    // 1) E-mails Resend (commandes, campagnes…)
+    const resend = await listResendEmails(TRACKING_DAYS)
+    for (const e of resend.list) {
+        for (const to of e.to) {
+            const row = byEmail.get(String(to).trim().toLowerCase())
+            if (!row) continue
+            const sentAt = toIso(e.created_at)
+            row.mails.push({
+                subject: e.subject.replace(/^\[ESSAI [AB]\]\s*/, ''),
+                sent_at: sentAt,
+                state: RESEND_STATE[e.last_event] || 'unknown',
+                open_untracked: sentAt < RESEND_OPEN_TRACKING_FROM,
+            })
+        }
+    }
+
+    // 2) E-mails Brevo (relances automatiques) — état des 40 plus récents
+    const since = new Date(Date.now() - TRACKING_DAYS * 86_400_000).toISOString()
+    const { data: logs } = await svc
+        .from('vendor_email_log')
+        .select('kind, vendor_id, status, provider_message_id, sent_at, trigger')
+        .not('vendor_id', 'is', null)
+        .neq('trigger', 'preview')
+        .gte('sent_at', since)
+        .order('sent_at', { ascending: false })
+        .limit(40)
+    const vendorLogs = ((logs || []) as any[]).filter(l => BREVO_SUBJECT[l.kind as VendorEmailKind] && byId.has(l.vendor_id))
+    const states = await Promise.all(vendorLogs.map(l =>
+        l.status === 'sent' && l.provider_message_id ? getBrevoDeliveryState(l.provider_message_id) : Promise.resolve('bounced' as BrevoDeliveryState)))
+    vendorLogs.forEach((l, i) => {
+        const s = states[i]
+        byId.get(l.vendor_id)!.mails.push({
+            subject: BREVO_SUBJECT[l.kind as VendorEmailKind]!,
+            sent_at: l.sent_at,
+            state: s === 'blocked' ? 'bounced' : (s as MailState),
+            open_untracked: false,
+        })
+    })
+
+    const rows = [...byId.values()].map(r => {
+        r.mails.sort((a, b) => b.sent_at.localeCompare(a.sent_at))
+        for (const m of r.mails) {
+            if (m.state === 'bounced' || m.state === 'spam') r.failed++
+            else if (RANK_STATE[m.state] >= RANK_STATE.delivered) r.received++
+            if (RANK_STATE[m.state] >= RANK_STATE.opened) {
+                r.opened++
+                if (!r.last_opened_at || m.sent_at > r.last_opened_at) r.last_opened_at = m.sent_at
+            }
+            if (m.state === 'clicked') r.clicked++
+        }
+        r.mails = r.mails.slice(0, 8)
+        return r
+    }).filter(r => r.mails.length > 0)
+        .sort((a, b) => (b.mails[0]?.sent_at || '').localeCompare(a.mails[0]?.sent_at || ''))
+
+    return { rows, since, partial: resend.partial }
+}

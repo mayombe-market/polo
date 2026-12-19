@@ -16,12 +16,13 @@ import {
     type WaitingVendorReminderInfo,
 } from '@/app/actions/verifications'
 import { formatAdminDateTime } from '@/lib/formatDateTime'
+import VendorMailTracking from './VendorMailTracking'
 
 const supabase = getSupabaseBrowserClient()
 
 
 export default function AdminVerificationsPage() {
-    const [tab, setTab] = useState<'pending' | 'all'>('pending')
+    const [tab, setTab] = useState<'pending' | 'all' | 'mails'>('pending')
     const [verifications, setVerifications] = useState<any[]>([])
     const [loading, setLoading] = useState(true)
     const [processing, setProcessing] = useState<string | null>(null)
@@ -61,6 +62,7 @@ export default function AdminVerificationsPage() {
     }
 
     const fetchVerifications = async () => {
+        if (tab === 'mails') return
         setLoading(true)
         const result = tab === 'pending'
             ? await adminGetPendingVerifications()
@@ -189,7 +191,7 @@ export default function AdminVerificationsPage() {
 
                 {/* Tabs */}
                 <div className="flex gap-2 mb-6">
-                    {(['pending', 'all'] as const).map((t) => (
+                    {(['pending', 'all', 'mails'] as const).map((t) => (
                         <button
                             key={t}
                             onClick={() => setTab(t)}
@@ -199,20 +201,22 @@ export default function AdminVerificationsPage() {
                                     : 'bg-slate-100 dark:bg-slate-800 text-slate-500 hover:bg-slate-200'
                             }`}
                         >
-                            {t === 'pending' ? 'En attente' : 'Historique'}
+                            {t === 'pending' ? 'En attente' : t === 'all' ? 'Historique' : 'E-mails vendeurs'}
                         </button>
                     ))}
                 </div>
 
+                {tab === 'mails' && <VendorMailTracking />}
+
                 {/* Loading */}
-                {loading && (
+                {tab !== 'mails' && loading && (
                     <div className="text-center py-16">
                         <Loader2 size={24} className="animate-spin mx-auto text-orange-500" />
                     </div>
                 )}
 
                 {/* Empty */}
-                {!loading && verifications.length === 0 && (
+                {tab !== 'mails' && !loading && verifications.length === 0 && (
                     <div className="text-center py-16 text-slate-400">
                         <ShieldCheck size={40} className="mx-auto mb-3 opacity-30" />
                         <p className="text-sm font-bold">
@@ -222,7 +226,7 @@ export default function AdminVerificationsPage() {
                 )}
 
                 {/* Liste */}
-                {!loading && verifications.map((v) => {
+                {tab !== 'mails' && !loading && verifications.map((v) => {
                     const vendor = v.vendor
                     const isExpanded = expandedId === v.id
 

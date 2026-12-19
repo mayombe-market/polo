@@ -87,13 +87,52 @@ export type CloudinaryUploadSignature = {
     folder: string
 }
 
+/** Identifiant de photo = empreinte de son contenu : la même photo garde toujours le même nom. */
+export const PHOTO_ID_RE = /^[a-f0-9]{32}$/
+
 /**
  * Signature d'upload direct navigateur → Cloudinary (le secret reste côté serveur).
- * Valable 1 h côté Cloudinary ; réutilisable pour plusieurs fichiers.
+ * Valable 1 h côté Cloudinary. Avec `publicId` : nom fixe et pas d'écrasement, donc renvoyer
+ * la même photo après une coupure ne crée pas de doublon.
  */
-export function signCloudinaryUpload(folder = 'products'): CloudinaryUploadSignature {
+export function signCloudinaryUpload(folder = 'products', publicId?: string): CloudinaryUploadSignature & { publicId?: string } {
     const { cloud_name, api_key, api_secret } = readCredentials()
     const timestamp = Math.floor(Date.now() / 1000)
+    if (publicId) {
+        const signature = apiSignRequest({ folder, overwrite: 'false', public_id: publicId, timestamp }, api_secret)
+        return { cloudName: cloud_name, apiKey: api_key, timestamp, signature, folder, publicId }
+    }
     const signature = apiSignRequest({ folder, timestamp }, api_secret)
     return { cloudName: cloud_name, apiKey: api_key, timestamp, signature, folder }
+}
+
+/** Envoi côté serveur (secours quand le téléphone n'arrive pas à joindre Cloudinary directement). */
+export async function uploadPhotoFromServer(file: Blob, folder: string, publicId: string): Promise<string> {
+    const { cloud_name, api_key, api_secret } = readCredentials()
+    const timestamp = Math.floor(Date.now() / 1000)
+    const form = new FormData()
+    form.append('file', file)
+    form.append('api_key', api_key)
+    form.append('timestamp', String(timestamp))
+    form.append('folder', folder)
+    form.append('public_id', publicId)
+    form.append('overwrite', 'false')
+    form.append('signature', apiSignRequest({ folder, overwrite: 'false', public_id: publicId, timestamp }, api_secret))
+    const res = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloud_name)}/image/upload`, { method: 'POST', body: form })
+    const body = await res.json().catch(() => ({})) as { secure_url?: string; error?: { message?: string } }
+    if (!res.ok || !body.secure_url) throw new Error(body.error?.message || `Cloudinary ${res.status}`)
+    return body.secure_url
+}
+
+/** La photo est-elle déjà arrivée ? (réponse perdue en route sur un réseau faible) */
+export async function findUploadedPhoto(folder: string, publicId: string): Promise<string | null> {
+    const { cloud_name, api_key, api_secret } = readCredentials()
+    const auth = Buffer.from(`${api_key}:${api_secret}`).toString('base64')
+    const res = await fetch(
+        `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloud_name)}/resources/image/upload/${folder}/${publicId}`,
+        { headers: { Authorization: `Basic ${auth}` }, cache: 'no-store' },
+    )
+    if (!res.ok) return null
+    const body = await res.json().catch(() => ({})) as { secure_url?: string }
+    return body.secure_url || null
 }

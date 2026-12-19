@@ -1,25 +1,23 @@
-import { createServerClient } from '@supabase/ssr'
-import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
-import { signCloudinaryUpload } from '@/lib/cloudinaryRestUpload'
+import { PHOTO_ID_RE, signCloudinaryUpload } from '@/lib/cloudinaryRestUpload'
+import { getUploadUser } from '@/lib/uploadAuth'
 
 export const runtime = 'nodejs'
 
-/** Autorise un upload direct navigateur → Cloudinary (l'image ne transite plus par Vercel). */
-export async function POST() {
-    const cookieStore = await cookies()
-    const supabase = createServerClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-        { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } }
-    )
-    const { data: { user } } = await supabase.auth.getUser()
+/**
+ * Autorise un upload direct navigateur → Cloudinary (l'image ne transite pas par Vercel).
+ * Corps optionnel `{ publicId }` (empreinte de la photo) : nom fixe, pas de doublon si la photo est renvoyée.
+ */
+export async function POST(req: Request) {
+    const user = await getUploadUser()
     if (!user) {
         return NextResponse.json({ error: 'Authentification requise.' }, { status: 401 })
     }
+    const body = await req.json().catch(() => ({})) as { publicId?: unknown }
+    const publicId = typeof body.publicId === 'string' && PHOTO_ID_RE.test(body.publicId) ? body.publicId : undefined
 
     try {
-        return NextResponse.json(signCloudinaryUpload('products'), {
+        return NextResponse.json(signCloudinaryUpload('products', publicId), {
             headers: { 'Cache-Control': 'no-store' },
         })
     } catch (err: unknown) {

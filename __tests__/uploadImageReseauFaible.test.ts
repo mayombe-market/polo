@@ -39,6 +39,8 @@ beforeEach(() => {
     cuts = {}
     sends = 0
     vi.stubGlobal('XMLHttpRequest', FakeXHR)
+    // Empreinte de la photo : version instantanée (le vrai calcul passe par un fil natif, hors horloge simulée)
+    vi.stubGlobal('crypto', { subtle: { digest: async () => new Uint8Array(32).fill(7).buffer } })
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
         cloudName: 'c', apiKey: 'k', timestamp: 1, signature: 's', folder: 'products',
     }), { status: 200 })))
@@ -58,7 +60,7 @@ describe('envoi des photos sur réseau faible', () => {
         await vi.runAllTimersAsync()
         await expect(p).resolves.toMatch(/^https:\/\/img\//)
         expect(sends).toBe(3)
-        expect(notices.some(n => n && /nouvel essai/.test(n))).toBe(true)
+        expect(notices.some(n => n && /Connexion lente/.test(n))).toBe(true)
         expect(notices[notices.length - 1]).toBeNull()
     })
 
@@ -107,5 +109,36 @@ describe('envoi des photos sur réseau faible', () => {
         const p = uploadImages(files)
         await vi.runAllTimersAsync()
         expect(await p).toEqual(['https://img/1.jpg', 'https://img/2.jpg', 'https://img/3.jpg', 'https://img/4.jpg'])
+    })
+})
+
+describe('secours par le site', () => {
+    it('après une coupure, renvoie la photo par le site, puis y envoie directement les suivantes', async () => {
+        const targets: string[] = []
+        class SpyXHR extends FakeXHR {
+            target = ''
+            open(_m: string, url: string) { this.target = url }
+            send(form: FormData) { targets.push(this.target); super.send(form) }
+        }
+        vi.stubGlobal('XMLHttpRequest', SpyXHR)
+        const { uploadImages } = await import('@/lib/uploadImage')
+        cuts = { '1.jpg': 1 }
+        const p = uploadImages([photo('1.jpg'), photo('2.jpg'), photo('3.jpg')])
+        await vi.runAllTimersAsync()
+        await expect(p).resolves.toHaveLength(3)
+        expect(targets[0]).toMatch(/cloudinary/)
+        expect(targets.slice(-2)).toEqual(['/api/upload/photo', '/api/upload/photo'])
+    })
+
+    it('ne renvoie pas une photo déjà arrivée dont la réponse s’est perdue', async () => {
+        vi.stubGlobal('fetch', vi.fn(async (url: string) => String(url).startsWith('/api/upload/photo?id=')
+            ? new Response(JSON.stringify({ url: 'https://img/deja-la.jpg' }), { status: 200 })
+            : new Response(JSON.stringify({ cloudName: 'c', apiKey: 'k', timestamp: 1, signature: 's', folder: 'products' }), { status: 200 })))
+        const { uploadImage } = await import('@/lib/uploadImage')
+        cuts = { 'a.jpg': 1 }
+        const p = uploadImage(photo('a.jpg'))
+        await vi.runAllTimersAsync()
+        await expect(p).resolves.toBe('https://img/deja-la.jpg')
+        expect(sends).toBe(1)
     })
 })

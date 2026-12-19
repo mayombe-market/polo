@@ -164,7 +164,7 @@ export async function adminGetDisputes({
         .from('disputes')
         .select(`
             id, created_at, status, motif, description, images, admin_note, resolved_at,
-            orders:order_id (id, total_amount, items, created_at, customer_name, customer_phone, customer_city),
+            orders:order_id (id, total_amount, items, created_at, customer_name, customer_phone, customer_city:city),
             buyer:user_id (id, full_name, first_name, last_name, email, phone),
             seller:seller_id (id, shop_name, full_name, email, phone)
         `, { count: 'exact' })

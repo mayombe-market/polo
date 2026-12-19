@@ -509,8 +509,8 @@ export async function getOrdersJournal({
         .select(`
             id, created_at, status, total_amount, commission_amount, vendor_payout,
             payout_status, payout_date, payout_reference, payout_phone,
-            customer_name, customer_phone, customer_city,
-            transaction_id, items, received_sim, notes,
+            customer_name, customer_phone, customer_city:city,
+            transaction_id, items, received_sim,
             profiles:seller_id (id, shop_name, full_name)
         `)
         .neq('order_type', 'subscription')
@@ -541,7 +541,7 @@ export async function getExportData({
 
     if (type === 'commandes') {
         const { data } = await supabase.from('orders')
-            .select('id, created_at, customer_name, customer_city, total_amount, commission_amount, vendor_payout, status, payment_method, payout_status, payout_date, payout_reference')
+            .select('id, created_at, customer_name, customer_city:city, total_amount, commission_amount, vendor_payout, status, payment_method, payout_status, payout_date, payout_reference')
             .neq('order_type', 'subscription')
             .gte('created_at', startDate).lte('created_at', endDate)
             .order('created_at', { ascending: false })

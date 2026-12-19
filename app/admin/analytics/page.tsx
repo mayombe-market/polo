@@ -75,8 +75,8 @@ function FunnelStep({ label, count, prev, color }: { label: string; count: numbe
     )
 }
 
-function SourceBar({ source, visitors, maxVisitors, shop_views, product_views, checkout_starts }: {
-    source: string; visitors: number; maxVisitors: number; shop_views: number; product_views: number; checkout_starts: number
+function SourceBar({ source, visitors, maxVisitors, totalVisitors = 0, shop_views, product_views, checkout_starts }: {
+    source: string; visitors: number; maxVisitors: number; totalVisitors?: number; shop_views: number; product_views: number; checkout_starts: number
 }) {
     const label = SOURCE_LABELS[source as TrafficSource] ?? source
     const color = SOURCE_COLORS[source as TrafficSource] ?? '#94A3B8'
@@ -90,7 +90,7 @@ function SourceBar({ source, visitors, maxVisitors, shop_views, product_views, c
                     <span className="text-xs font-bold dark:text-white truncate">{label}</span>
                 </div>
                 <div className="flex items-center gap-3 text-[10px] text-slate-400 flex-shrink-0">
-                    <span><span className="font-black dark:text-white">{visitors}</span> visiteurs</span>
+                    <span><span className="font-black dark:text-white">{visitors}</span> visiteurs{totalVisitors > 0 && <> · <span className="font-black text-orange-500">{Math.round((visitors / totalVisitors) * 100)} %</span></>}</span>
                     {checkout_starts > 0 && <span className="text-orange-500 font-black">{checkout_starts} achats</span>}
                 </div>
             </div>
@@ -278,8 +278,12 @@ export default function AdminAnalyticsPage() {
                             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 overflow-hidden">
                                 <div className="flex items-center gap-2 px-5 py-4 border-b border-slate-100 dark:border-slate-800">
                                     <Globe size={15} className="text-orange-500" />
-                                    <h2 className="text-sm font-black uppercase italic tracking-wider dark:text-white">Sources de trafic</h2>
+                                    <h2 className="text-sm font-black uppercase italic tracking-wider dark:text-white">D&apos;où viennent les visiteurs</h2>
                                 </div>
+                                <p className="px-5 pt-3 text-[11px] leading-relaxed text-slate-400">
+                                    Chaque visiteur compte une fois, selon la façon dont il est arrivé. « Direct » = lien ouvert depuis WhatsApp, lien copié ou adresse tapée
+                                    (l&apos;application WhatsApp ne se signale pas). « Navigation interne » = arrivé par la page d&apos;accueil, puis entré dans un produit ou une boutique.
+                                </p>
                                 <div className="px-5 py-3 divide-y divide-slate-50 dark:divide-slate-800/60">
                                     {data.sourceBreakdown.length === 0 ? (
                                         <p className="text-center text-slate-400 text-sm py-6">Aucune donnée</p>
@@ -289,6 +293,7 @@ export default function AdminAnalyticsPage() {
                                                 key={s.source}
                                                 {...s}
                                                 maxVisitors={data.sourceBreakdown[0]?.visitors ?? 1}
+                                                totalVisitors={data.uniqueVisitors}
                                             />
                                         ))
                                     )}

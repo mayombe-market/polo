@@ -236,7 +236,7 @@ export async function adminGetRecentActivity(limit = 80) {
 
     const [orders, vendors, products, reviews, verifs, hotelReqs] = await Promise.all([
         supabase.from('orders')
-            .select('id, created_at, customer_name, total_amount, status, customer_city')
+            .select('id, created_at, customer_name, total_amount, status, customer_city:city')
             .neq('order_type', 'subscription')
             .gte('created_at', cut)
             .order('created_at', { ascending: false })
@@ -505,9 +505,20 @@ export async function adminGetPlatformAnalytics(period: '1d' | '7d' | '30d' | 'a
     else if (period === '30d') from = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
 
     // ── Analytics events ──────────────────────────────────────────────────────
-    let q = db.from('analytics_events').select('session_id, event_type, source, product_id, created_at').limit(80000)
-    if (from) q = q.gte('created_at', from)
-    const { data: events } = await q
+    // Lecture par pages de 1000 (la base renvoie au plus 1000 lignes par requête)
+    const events: Array<{ session_id: string; event_type: string; source: string | null; product_id: string | null; created_at: string }> = []
+    for (let offset = 0; offset < 200_000; offset += 1000) {
+        let q = db.from('analytics_events').select('session_id, event_type, source, product_id, created_at')
+            .order('created_at', { ascending: true })
+            .range(offset, offset + 999)
+        if (from) q = q.gte('created_at', from)
+        const { data } = await q
+        events.push(...(data ?? []))
+        if (!data || data.length < 1000) break
+    }
+    // Chaque visiteur est rangé dans UNE source : celle par laquelle il est arrivé (son 1er passage)
+    const arrival: Record<string, string> = {}
+    for (const e of events) if (!(e.session_id in arrival)) arrival[e.session_id] = e.source || 'unknown'
 
     const sessions = new Set<string>()
     type SrcAgg = { sessions: Set<string>; shop_views: number; product_views: number; checkout_starts: number }
@@ -516,10 +527,10 @@ export async function adminGetPlatformAnalytics(period: '1d' | '7d' | '30d' | 'a
     const productMap: Record<string, { views: number; checkouts: number }> = {}
     let shopViews = 0, productViews = 0, checkoutStarts = 0
 
-    for (const e of (events ?? [])) {
+    for (const e of events) {
         sessions.add(e.session_id)
 
-        const src = e.source || 'unknown'
+        const src = arrival[e.session_id] || 'unknown'
         if (!bySource[src]) bySource[src] = { sessions: new Set(), shop_views: 0, product_views: 0, checkout_starts: 0 }
         bySource[src].sessions.add(e.session_id)
 
@@ -553,7 +564,7 @@ export async function adminGetPlatformAnalytics(period: '1d' | '7d' | '30d' | 'a
         .map(([product_id, v]) => ({ product_id, ...v }))
 
     // ── Orders ────────────────────────────────────────────────────────────────
-    let oq = db.from('orders').select('id, status, customer_city, created_at').neq('order_type', 'subscription')
+    let oq = db.from('orders').select('id, status, customer_city:city, created_at').neq('order_type', 'subscription')
     if (from) oq = oq.gte('created_at', from)
     const { data: orders } = await oq
 

@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { withCloudinaryCatalogThumb } from '@/lib/cloudinaryImageUrl'
+import CardImageSlideshow, { extraCardPhotos } from '@/app/components/CardImageSlideshow'
 import { catalogImageUrl } from '@/lib/heroImageUrl'
 import { isPromoActive, getPromoPrice } from '@/lib/promo'
 import { normalizeProductImageUrl } from '@/lib/resolveProductImageUrl'
@@ -69,6 +70,7 @@ export default function TrendProductCard({ product, aboveFold = false }: TrendPr
     }, [])
 
     const imgSrc = imgBroken ? PLACEHOLDER_IMG : displayUrl
+    const extraPhotos = useMemo(() => (imgBroken ? [] : extraCardPhotos(displayUrl, product.images_gallery)), [imgBroken, displayUrl, product.images_gallery])
     const displayName = product.name?.trim() || 'Produit'
     const views = typeof product.views_count === 'number' && Number.isFinite(product.views_count) ? product.views_count : 0
     const socialLabel =
@@ -81,15 +83,14 @@ export default function TrendProductCard({ product, aboveFold = false }: TrendPr
             className="flex h-full min-h-0 flex-col rounded-xl border border-neutral-200/90 bg-white p-3 shadow-sm transition-shadow duration-200 hover:shadow-md dark:border-neutral-700 dark:bg-neutral-900"
         >
             <div className="relative aspect-square overflow-hidden rounded-lg bg-white dark:bg-neutral-950">
-                <img
+                <CardImageSlideshow
                     key={`${product.id}-${imgSrc}`}
-                    src={imgSrc}
+                    mainSrc={imgSrc}
+                    extras={extraPhotos}
                     alt={displayName}
-                    className="absolute inset-0 h-full w-full object-contain object-center"
-                    loading={aboveFold ? 'eager' : 'lazy'}
-                    fetchPriority={aboveFold ? 'high' : undefined}
-                    decoding="async"
-                    onError={onImgError}
+                    className="absolute inset-0 h-full w-full object-contain object-center bg-white dark:bg-neutral-950"
+                    aboveFold={aboveFold}
+                    onMainError={onImgError}
                 />
             </div>
 

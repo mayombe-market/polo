@@ -16,6 +16,7 @@
 
 import Link from 'next/link'
 import { withCloudinaryCatalogThumb } from '@/lib/cloudinaryImageUrl'
+import CardImageSlideshow, { extraCardPhotos } from '@/app/components/CardImageSlideshow'
 import { catalogImageUrl } from '@/lib/heroImageUrl'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { ShoppingBag, Flame, Sparkles, PackageX } from 'lucide-react'
@@ -186,6 +187,8 @@ function ProductCardInner({
     useEffect(() => { setImgBroken(false) }, [displayUrl])
     const onImgError = useCallback(() => { setImgBroken(true) }, [])
     const imgSrc = imgBroken ? PLACEHOLDER_IMG : displayUrl
+    // Défilement automatique des autres photos du produit (cartes visibles seulement)
+    const extraPhotos = useMemo(() => (imgBroken ? [] : extraCardPhotos(displayUrl, product.images_gallery)), [imgBroken, displayUrl, product.images_gallery])
 
     const displayName = product.name?.trim() || 'Produit'
     const categoryLabel = product.category?.trim() || 'Collection'
@@ -199,15 +202,14 @@ function ProductCardInner({
         >
             {/* ── Image ── */}
             <div className="relative aspect-[4/5] overflow-hidden bg-stone-100 dark:bg-stone-800">
-                <img
+                <CardImageSlideshow
                     key={`${product.id}-${imgSrc}`}
-                    src={imgSrc}
+                    mainSrc={imgSrc}
+                    extras={extraPhotos}
                     alt={displayName}
                     className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.07]"
-                    loading={aboveFold ? 'eager' : 'lazy'}
-                    fetchPriority={aboveFold ? 'high' : undefined}
-                    decoding="async"
-                    onError={onImgError}
+                    aboveFold={aboveFold}
+                    onMainError={onImgError}
                 />
 
                 {/* Gradient overlay bas → lisibilité */}

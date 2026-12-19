@@ -7,6 +7,7 @@ import BottomNav from '../components/BottomNav'
 import DeferredCookieConsent from '../components/DeferredCookieConsent'
 import PWAInstallPrompt from '../components/PWAInstallPrompt'
 import { Toaster } from 'sonner'
+import ShareRefTracker from '../components/ShareRefTracker'
 
 function isCheckoutTunnelPath(pathname: string | null): boolean {
     if (!pathname) return false
@@ -32,6 +33,7 @@ export default function PublicLayoutShell({ children }: { children: React.ReactN
         <>
             {!isLanding && <Header />}
             <Toaster position="top-right" richColors closeButton />
+            <ShareRefTracker />
 
             <main className={`min-h-screen${noBottomPad ? '' : ' pb-20'}`}>{children}</main>
 

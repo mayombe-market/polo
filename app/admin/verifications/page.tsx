@@ -17,12 +17,13 @@ import {
 } from '@/app/actions/verifications'
 import { formatAdminDateTime } from '@/lib/formatDateTime'
 import VendorMailTracking from './VendorMailTracking'
+import ShareTracking from './ShareTracking'
 
 const supabase = getSupabaseBrowserClient()
 
 
 export default function AdminVerificationsPage() {
-    const [tab, setTab] = useState<'pending' | 'all' | 'mails'>('pending')
+    const [tab, setTab] = useState<'pending' | 'all' | 'mails' | 'shares'>('pending')
     const [verifications, setVerifications] = useState<any[]>([])
     const [loading, setLoading] = useState(true)
     const [processing, setProcessing] = useState<string | null>(null)
@@ -62,7 +63,7 @@ export default function AdminVerificationsPage() {
     }
 
     const fetchVerifications = async () => {
-        if (tab === 'mails') return
+        if (tab === 'mails' || tab === 'shares') return
         setLoading(true)
         const result = tab === 'pending'
             ? await adminGetPendingVerifications()
@@ -190,8 +191,8 @@ export default function AdminVerificationsPage() {
                 )}
 
                 {/* Tabs */}
-                <div className="flex gap-2 mb-6">
-                    {(['pending', 'all', 'mails'] as const).map((t) => (
+                <div className="flex flex-wrap gap-2 mb-6">
+                    {(['pending', 'all', 'mails', 'shares'] as const).map((t) => (
                         <button
                             key={t}
                             onClick={() => setTab(t)}
@@ -201,22 +202,23 @@ export default function AdminVerificationsPage() {
                                     : 'bg-slate-100 dark:bg-slate-800 text-slate-500 hover:bg-slate-200'
                             }`}
                         >
-                            {t === 'pending' ? 'En attente' : t === 'all' ? 'Historique' : 'E-mails vendeurs'}
+                            {t === 'pending' ? 'En attente' : t === 'all' ? 'Historique' : t === 'mails' ? 'E-mails vendeurs' : 'Partages'}
                         </button>
                     ))}
                 </div>
 
                 {tab === 'mails' && <VendorMailTracking />}
+                {tab === 'shares' && <ShareTracking />}
 
                 {/* Loading */}
-                {tab !== 'mails' && loading && (
+                {(tab === 'pending' || tab === 'all') && loading && (
                     <div className="text-center py-16">
                         <Loader2 size={24} className="animate-spin mx-auto text-orange-500" />
                     </div>
                 )}
 
                 {/* Empty */}
-                {tab !== 'mails' && !loading && verifications.length === 0 && (
+                {(tab === 'pending' || tab === 'all') && !loading && verifications.length === 0 && (
                     <div className="text-center py-16 text-slate-400">
                         <ShieldCheck size={40} className="mx-auto mb-3 opacity-30" />
                         <p className="text-sm font-bold">
@@ -226,7 +228,7 @@ export default function AdminVerificationsPage() {
                 )}
 
                 {/* Liste */}
-                {tab !== 'mails' && !loading && verifications.map((v) => {
+                {(tab === 'pending' || tab === 'all') && !loading && verifications.map((v) => {
                     const vendor = v.vendor
                     const isExpanded = expandedId === v.id
 

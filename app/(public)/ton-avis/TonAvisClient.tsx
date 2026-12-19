@@ -1,9 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { CheckCircle2, Loader2, MessageCircleHeart, Share2 } from 'lucide-react'
 import { submitSiteReport } from '@/app/actions/siteReports'
+import { getMyShareCode, recordShareClick } from '@/app/actions/shares'
+import { getOrCreateSessionId } from '@/lib/analytics'
+import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
 
 /**
  * Page « Votre avis » (lien envoyé aux clients par e-mail / WhatsApp).
@@ -22,7 +25,8 @@ const TOPICS = [
 ] as const
 
 const SITE = 'https://www.mayombe-market.com'
-const SHARE_TEXT = `J'achète sur Mayombe Market : des boutiques du Congo, paiement Mobile Money, livraison à Brazzaville et Pointe-Noire. Regarde : ${SITE}`
+const SHARE_TEXT = `J'achète sur Mayombe Market : des boutiques du Congo, paiement Mobile Money, livraison à Brazzaville et Pointe-Noire. Regarde :`
+const CODE_RE = /^[a-f0-9]{10}$/
 
 export default function TonAvisClient() {
     const [topics, setTopics] = useState<string[]>([])
@@ -32,6 +36,21 @@ export default function TonAvisClient() {
     const [sending, setSending] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [done, setDone] = useState(false)
+
+    // Code de partage : celui du lien de l'e-mail (?me=CODE), sinon celui de la personne connectée
+    const [code, setCode] = useState<string | null>(null)
+    useEffect(() => {
+        let alive = true
+        try {
+            const me = new URLSearchParams(window.location.search).get('me') || ''
+            if (CODE_RE.test(me)) { setCode(me); return }
+        } catch { /* ignore */ }
+        getSupabaseBrowserClient().auth.getSession()
+            .then(({ data }) => (data.session ? getMyShareCode() : null))
+            .then(c => { if (alive && c) setCode(c) })
+            .catch(() => {})
+        return () => { alive = false }
+    }, [])
 
     const toggle = (t: string) => setTopics(prev => (prev.includes(t) ? prev.filter(x => x !== t) : [...prev, t]))
 
@@ -59,7 +78,8 @@ export default function TonAvisClient() {
         }
     }
 
-    const shareUrl = `https://wa.me/?text=${encodeURIComponent(SHARE_TEXT)}`
+    const sharedLink = code ? `${SITE}/?ref=${code}&via=whatsapp` : SITE
+    const shareUrl = `https://wa.me/?text=${encodeURIComponent(`${SHARE_TEXT} ${sharedLink}`)}`
 
     return (
         <main className="min-h-screen bg-stone-50 dark:bg-stone-950 px-4 py-8 sm:py-12">
@@ -94,6 +114,7 @@ export default function TonAvisClient() {
                                 </p>
                                 <a
                                     href={shareUrl}
+                                    onClick={() => { void recordShareClick({ code, channel: 'whatsapp', page: '/ton-avis', sessionId: getOrCreateSessionId() }).catch(() => {}) }}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#25D366] py-3 font-black text-white cursor-pointer"

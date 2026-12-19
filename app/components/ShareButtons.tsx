@@ -1,7 +1,27 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Copy, Check, Share2 } from 'lucide-react'
+import { getMyShareCode, recordShareClick } from '@/app/actions/shares'
+import { getOrCreateSessionId } from '@/lib/analytics'
+import { getSupabaseBrowserClient } from '@/lib/supabase-browser'
+
+/** Ajoute le code de partage de la personne connectée au lien (?ref=CODE&via=canal). */
+function withRef(url: string, code: string | null, via: string): string {
+    if (!code) return url
+    try {
+        const u = new URL(url)
+        u.searchParams.set('ref', code)
+        u.searchParams.set('via', via)
+        return u.toString()
+    } catch {
+        return url
+    }
+}
+
+function pagePath(url: string): string | undefined {
+    try { return new URL(url).pathname } catch { return undefined }
+}
 
 const ShareButtons = ({
     title,
@@ -19,23 +39,40 @@ const ShareButtons = ({
     hideWhatsApp?: boolean
 }) => {
     const [copied, setCopied] = useState(false)
+    const [code, setCode] = useState<string | null>(null)
     const canNativeShare = typeof navigator !== 'undefined' && !!navigator.share
 
-    const shareMessage = `${text}\n${url}`
+    // Traqueur de partages : code personnel si la personne est connectée (sinon partage anonyme)
+    useEffect(() => {
+        let alive = true
+        // Session lue localement (sans appel réseau) : on ne demande le code qu'aux personnes connectées
+        getSupabaseBrowserClient().auth.getSession()
+            .then(({ data }) => (data.session ? getMyShareCode() : null))
+            .then(c => { if (alive && c) setCode(c) })
+            .catch(() => {})
+        return () => { alive = false }
+    }, [])
+
+    const track = (channel: string) => {
+        void recordShareClick({ code, channel, page: pagePath(url), sessionId: getOrCreateSessionId() }).catch(() => {})
+    }
 
     const handleWhatsApp = () => {
-        window.open(`https://wa.me/?text=${encodeURIComponent(shareMessage)}`, '_blank')
+        track('whatsapp')
+        window.open(`https://wa.me/?text=${encodeURIComponent(`${text}\n${withRef(url, code, 'whatsapp')}`)}`, '_blank')
     }
 
     const handleCopy = async () => {
+        track('copy')
+        const copyUrl = withRef(url, code, 'copy')
         try {
-            await navigator.clipboard.writeText(url)
+            await navigator.clipboard.writeText(copyUrl)
             setCopied(true)
             setTimeout(() => setCopied(false), 2000)
         } catch {
             // Fallback pour les anciens navigateurs
             const input = document.createElement('input')
-            input.value = url
+            input.value = copyUrl
             document.body.appendChild(input)
             input.select()
             document.execCommand('copy')
@@ -47,7 +84,8 @@ const ShareButtons = ({
 
     const handleNativeShare = async () => {
         try {
-            await navigator.share({ title, text, url })
+            track('native')
+            await navigator.share({ title, text, url: withRef(url, code, 'native') })
         } catch {
             // L'utilisateur a annulé le partage
         }

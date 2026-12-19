@@ -1221,6 +1221,21 @@ export default function ProductDetailPage() {
                         </div>
                     )}
 
+                    {/* ── Partager le produit (WhatsApp, lien) — suivi dans Admin → Partages ── */}
+                    {!isImmo && (
+                        <div className="relative z-[25] mt-5 pointer-events-auto">
+                            <p className="mb-2 text-[13px] font-semibold text-slate-700 dark:text-slate-300">
+                                Partager ce produit
+                            </p>
+                            <ShareButtons
+                                title={product.name}
+                                text={`Regarde ce que j'ai trouvé sur Mayombe Market : ${product.name} à ${Number(effectivePrice).toLocaleString('fr-FR')} FCFA 👇`}
+                                url={typeof window !== 'undefined' ? `${window.location.origin}/product/${product.id}` : ''}
+                                inline
+                            />
+                        </div>
+                    )}
+
                     </div>
 
                     {/* ── Onglets (pleine largeur) — z-index SOUS le sticky panel boutons — produits classiques uniquement ── */}

@@ -3,7 +3,8 @@ import ClientHomePage from '../ClientHomePage'
 import { getExpiredSellerIds, getSuspendedSellerIds, excludeExpiredSellers } from '@/lib/filterActiveProducts'
 import { IMMOBILIER_CATEGORY } from '@/lib/realEstateListing'
 import { mergeHeroSlides } from '@/lib/mergeHeroSlides'
-import { pickHeroProducts, type HeroProductCandidate } from '@/lib/heroProductSlides'
+import { pickHeroProducts } from '@/lib/heroProductSlides'
+import { pickFeaturedShops, pickNewArrivals, pickPodium, type ShowcaseCandidate } from '@/lib/homeShowcases'
 import { MAX_HERO_SLIDES } from '@/lib/adCampaignPricing'
 import { heroImageUrl, heroImageSrcSet } from '@/lib/heroImageUrl'
 import { pickSideHighlightPair } from '@/lib/homeHighlights'
@@ -83,7 +84,7 @@ export default async function MarketplacePage() {
       excludedIds
     ),
     excludeExpiredSellers(
-      supabase.from('products').select('id, name, price, description, img, images_gallery, category, stock_quantity, has_stock, views_count, seller_id, promo_percentage, promo_start_date, promo_end_date, created_at, seller:profiles!seller_id(shop_name, store_name, city)').neq('category', IMMOBILIER_CATEGORY).neq('category', 'Pâtisserie & Traiteur').neq('category', 'Alimentation & Boissons').order('created_at', { ascending: false }).limit(TREND_CANDIDATES),
+      supabase.from('products').select('id, name, price, description, img, images_gallery, category, stock_quantity, has_stock, views_count, seller_id, promo_percentage, promo_start_date, promo_end_date, created_at, seller:profiles!seller_id(shop_name, store_name, city, avatar_url, verification_status)').neq('category', IMMOBILIER_CATEGORY).neq('category', 'Pâtisserie & Traiteur').neq('category', 'Alimentation & Boissons').order('created_at', { ascending: false }).limit(TREND_CANDIDATES),
       excludedIds
     ),
     supabase.from('reviews').select('id, rating, content, user_name, created_at, products:product_id(name, img, category)').gte('rating', 4).not('content', 'is', null).order('created_at', { ascending: false }).limit(8),
@@ -100,7 +101,7 @@ export default async function MarketplacePage() {
 
   // ── « Coup de cœur » : intérêt récent + commandes + vrais avis + nouveauté, 2 produits max par boutique ──
   const ratings = aggregateRatings(reviewRowsRes.data || [])
-  type SellerJoin = { shop_name?: string | null; store_name?: string | null; city?: string | null }
+  type SellerJoin = { shop_name?: string | null; store_name?: string | null; city?: string | null; avatar_url?: string | null; verification_status?: string | null }
   type TrendCandidate = { id: string; seller_id: string | null; seller?: SellerJoin | SellerJoin[] | null } & Record<string, unknown>
   const rankSignals = {
     recentViewers: countRecentViewers(recentViewsRes.data || []),
@@ -135,20 +136,26 @@ export default async function MarketplacePage() {
   )
 
   // Carrousel : campagnes vendeurs, bannières admin internes, puis de vrais produits (sélection du jour)
-  const heroProducts = pickHeroProducts(
-    ((trendCandidates || []) as TrendCandidate[]).map(({ seller, ...p }) => {
-      const shop = Array.isArray(seller) ? seller[0] : seller
-      return {
-        ...(p as HeroProductCandidate),
-        id: p.id,
-        seller_id: p.seller_id,
-        shop_label: shop?.shop_name?.trim() || shop?.store_name?.trim() || null,
-        city: shop?.city?.trim() || null,
-      }
-    }),
-    rankSignals,
-    MAX_HERO_SLIDES,
-  )
+  const showcaseCandidates: ShowcaseCandidate[] = ((trendCandidates || []) as TrendCandidate[]).map(({ seller, ...p }) => {
+    const shop = Array.isArray(seller) ? seller[0] : seller
+    return {
+      ...(p as ShowcaseCandidate),
+      id: p.id,
+      seller_id: p.seller_id,
+      shop_label: shop?.shop_name?.trim() || shop?.store_name?.trim() || null,
+      city: shop?.city?.trim() || null,
+      avatar_url: shop?.avatar_url?.trim() || null,
+      verified: shop?.verification_status === 'verified',
+    }
+  })
+  const heroProducts = pickHeroProducts(showcaseCandidates, rankSignals, MAX_HERO_SLIDES)
+  // Vitrines : Nouvel arrivage, podium « Les clients adorent », Boutiques à la une
+  const nowMs = now.getTime()
+  const showcases = {
+    newArrivals: pickNewArrivals(showcaseCandidates, nowMs),
+    podium: pickPodium(showcaseCandidates, rankSignals, nowMs),
+    shops: pickFeaturedShops(showcaseCandidates, rankSignals, nowMs),
+  }
   const heroSlides = mergeHeroSlides(ads || [], heroCampaignRows, heroProducts)
   const firstHeroImg = heroSlides[0]?.img
   const heroPreloadHref = firstHeroImg ? heroImageUrl(firstHeroImg, 960) : null
@@ -180,6 +187,7 @@ export default async function MarketplacePage() {
           spotlightPair={topProducts && topProducts.length >= 2 ? [topProducts[0], topProducts[1]] : null}
           hasActivePromo={(promoProducts || []).length > 0}
           trendProducts={trendProducts}
+          showcases={showcases}
           homeReviews={homeReviews || []}
           platformReviews={platformReviews || []}
           totalProducts={totalProducts}

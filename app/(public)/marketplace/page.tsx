@@ -3,6 +3,8 @@ import ClientHomePage from '../ClientHomePage'
 import { getExpiredSellerIds, getSuspendedSellerIds, excludeExpiredSellers } from '@/lib/filterActiveProducts'
 import { IMMOBILIER_CATEGORY } from '@/lib/realEstateListing'
 import { mergeHeroSlides } from '@/lib/mergeHeroSlides'
+import { pickHeroProducts, type HeroProductCandidate } from '@/lib/heroProductSlides'
+import { MAX_HERO_SLIDES } from '@/lib/adCampaignPricing'
 import { heroImageUrl, heroImageSrcSet } from '@/lib/heroImageUrl'
 import { pickSideHighlightPair } from '@/lib/homeHighlights'
 import { isHiddenCategory } from '@/lib/hiddenCategories'
@@ -81,7 +83,7 @@ export default async function MarketplacePage() {
       excludedIds
     ),
     excludeExpiredSellers(
-      supabase.from('products').select('id, name, price, description, img, images_gallery, category, stock_quantity, has_stock, views_count, seller_id, promo_percentage, promo_start_date, promo_end_date, created_at, seller:profiles!seller_id(shop_name, store_name)').neq('category', IMMOBILIER_CATEGORY).neq('category', 'Pâtisserie & Traiteur').neq('category', 'Alimentation & Boissons').order('created_at', { ascending: false }).limit(TREND_CANDIDATES),
+      supabase.from('products').select('id, name, price, description, img, images_gallery, category, stock_quantity, has_stock, views_count, seller_id, promo_percentage, promo_start_date, promo_end_date, created_at, seller:profiles!seller_id(shop_name, store_name, city)').neq('category', IMMOBILIER_CATEGORY).neq('category', 'Pâtisserie & Traiteur').neq('category', 'Alimentation & Boissons').order('created_at', { ascending: false }).limit(TREND_CANDIDATES),
       excludedIds
     ),
     supabase.from('reviews').select('id, rating, content, user_name, created_at, products:product_id(name, img, category)').gte('rating', 4).not('content', 'is', null).order('created_at', { ascending: false }).limit(8),
@@ -98,12 +100,14 @@ export default async function MarketplacePage() {
 
   // ── « Coup de cœur » : intérêt récent + commandes + vrais avis + nouveauté, 2 produits max par boutique ──
   const ratings = aggregateRatings(reviewRowsRes.data || [])
-  type TrendCandidate = { id: string; seller_id: string | null; seller?: { shop_name?: string | null; store_name?: string | null } | { shop_name?: string | null; store_name?: string | null }[] | null } & Record<string, unknown>
-  const trendProducts = rankTrends((trendCandidates || []) as TrendCandidate[], {
+  type SellerJoin = { shop_name?: string | null; store_name?: string | null; city?: string | null }
+  type TrendCandidate = { id: string; seller_id: string | null; seller?: SellerJoin | SellerJoin[] | null } & Record<string, unknown>
+  const rankSignals = {
     recentViewers: countRecentViewers(recentViewsRes.data || []),
     recentOrders: countRecentOrders(recentOrdersRes.data || []),
     ratings,
-  }, TREND_LIMIT).map(({ seller, ...p }) => {
+  }
+  const trendProducts = rankTrends((trendCandidates || []) as TrendCandidate[], rankSignals, TREND_LIMIT).map(({ seller, ...p }) => {
     const shop = Array.isArray(seller) ? seller[0] : seller
     const r = ratings.get(p.id)
     return {
@@ -130,7 +134,22 @@ export default async function MarketplacePage() {
     trendProducts
   )
 
-  const heroSlides = mergeHeroSlides(ads || [], heroCampaignRows)
+  // Carrousel : campagnes vendeurs, bannières admin internes, puis de vrais produits (sélection du jour)
+  const heroProducts = pickHeroProducts(
+    ((trendCandidates || []) as TrendCandidate[]).map(({ seller, ...p }) => {
+      const shop = Array.isArray(seller) ? seller[0] : seller
+      return {
+        ...(p as HeroProductCandidate),
+        id: p.id,
+        seller_id: p.seller_id,
+        shop_label: shop?.shop_name?.trim() || shop?.store_name?.trim() || null,
+        city: shop?.city?.trim() || null,
+      }
+    }),
+    rankSignals,
+    MAX_HERO_SLIDES,
+  )
+  const heroSlides = mergeHeroSlides(ads || [], heroCampaignRows, heroProducts)
   const firstHeroImg = heroSlides[0]?.img
   const heroPreloadHref = firstHeroImg ? heroImageUrl(firstHeroImg, 960) : null
   const heroPreloadSrcSet = firstHeroImg ? heroImageSrcSet(firstHeroImg) : null

@@ -36,6 +36,7 @@ import type { GuestOrderInput } from '@/app/actions/guestOrders'
 import { trackBehaviorEvent } from '@/app/actions/behaviorAnalytics'
 import { captureAnalyticsContext } from '@/lib/analytics'
 import { formatNumber } from '@/lib/formatNumber'
+import { BuyerProtectionBox, OrderByWhatsAppButton } from '@/app/components/BuyerTrust'
 
 /** Libellé du prix de livraison d'un vendeur */
 function quoteLabel(q: VendorDeliveryQuote): string {
@@ -56,7 +57,7 @@ const CHECKOUT_DEFAULTS: DefaultValues<CheckoutType> = {
     city: '',
     district: '',
     landmark: '',
-    payment_method: 'mobile_money',
+    payment_method: 'cod',
 }
 
 export default function CheckoutPage() {
@@ -168,9 +169,10 @@ export default function CheckoutPage() {
     const availablePayments = useMemo<CheckoutType['payment_method'][] | null>(() => {
         if (vendorPaymentMethods.loading) return null
         const list: CheckoutType['payment_method'][] = []
+        // Paiement à la livraison en premier : c'est le mode qui rassure le plus les acheteurs
+        if (FEATURES.cashOnDelivery && vendorPaymentMethods.allAcceptCod) list.push('cod')
         if (FEATURES.directVendorPayment && vendorPaymentMethods.mtn) list.push('mobile_money')
         if (FEATURES.directVendorPayment && vendorPaymentMethods.airtel) list.push('airtel_money')
-        if (FEATURES.cashOnDelivery && vendorPaymentMethods.allAcceptCod) list.push('cod')
         return list
     }, [vendorPaymentMethods])
     const paymentAvailable = (m: string | undefined) => !!availablePayments && availablePayments.includes(m as CheckoutType['payment_method'])
@@ -348,7 +350,7 @@ export default function CheckoutPage() {
                         city: displayCity,
                         district: p.district || '',
                         landmark: p.landmark || '',
-                        payment_method: 'mobile_money',
+                        payment_method: 'cod',
                     })
                 } else {
                     reset({ ...CHECKOUT_DEFAULTS })
@@ -1367,6 +1369,23 @@ export default function CheckoutPage() {
                                 </div>
                             )}
 
+                            {/* OPTION : Paiement à la livraison (COD) */}
+                            {FEATURES.cashOnDelivery && !vendorPaymentMethods.loading && vendorPaymentMethods.allAcceptCod && (
+                                <label className={`flex items-center justify-between p-5 rounded-3xl border-2 cursor-pointer transition-all ${selectedPayment === 'cod' ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-500/5' : 'border-slate-200 dark:border-slate-700'}`}>
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-10 h-10 bg-amber-500/10 rounded-xl flex items-center justify-center">
+                                            <Banknote size={18} className="text-amber-600" />
+                                        </div>
+                                        <div className="w-px h-6 bg-slate-200 dark:bg-slate-700" />
+                                        <div>
+                                            <p className="font-black uppercase text-xs italic text-slate-900 dark:text-slate-100">Paiement à la livraison <span className="ml-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] not-italic text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Le plus sûr</span></p>
+                                            <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400 leading-snug">Vous payez seulement quand le produit est dans vos mains</p>
+                                        </div>
+                                    </div>
+                                    <input type="radio" value="cod" {...register('payment_method')} className="text-amber-500 w-5 h-5 shrink-0" />
+                                </label>
+                            )}
+
                             {/* OPTION : MTN Mobile Money — masqué si directVendorPayment désactivé */}
                             {!vendorPaymentMethods.loading && vendorPaymentMethods.mtn && FEATURES.directVendorPayment && (
                                 <label className={`flex items-center justify-between p-5 rounded-3xl border-2 cursor-pointer transition-all ${selectedPayment === 'mobile_money' ? 'border-green-500 bg-green-50/50 dark:bg-green-500/5' : 'border-slate-200 dark:border-slate-700'}`}>
@@ -1410,23 +1429,6 @@ export default function CheckoutPage() {
                                 </div>
                             )}
 
-                            {/* OPTION : Paiement à la livraison (COD) */}
-                            {FEATURES.cashOnDelivery && !vendorPaymentMethods.loading && vendorPaymentMethods.allAcceptCod && (
-                                <label className={`flex items-center justify-between p-5 rounded-3xl border-2 cursor-pointer transition-all ${selectedPayment === 'cod' ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-500/5' : 'border-slate-200 dark:border-slate-700'}`}>
-                                    <div className="flex items-center gap-3">
-                                        <div className="w-10 h-10 bg-amber-500/10 rounded-xl flex items-center justify-center">
-                                            <Banknote size={18} className="text-amber-600" />
-                                        </div>
-                                        <div className="w-px h-6 bg-slate-200 dark:bg-slate-700" />
-                                        <div>
-                                            <p className="font-black uppercase text-xs italic text-slate-900 dark:text-slate-100">Paiement à la livraison</p>
-                                            <p className="text-[9px] font-bold text-amber-600 uppercase tracking-wide">Cash à la réception</p>
-                                        </div>
-                                    </div>
-                                    <input type="radio" value="cod" {...register('payment_method')} className="text-amber-500 w-5 h-5 shrink-0" />
-                                </label>
-                            )}
-
                             {/* INSTRUCTIONS COD */}
                             {/* Aucun mode de paiement commun (vendeur sans Mobile Money qui refuse le cash) */}
                             {availablePayments && availablePayments.length === 0 && (
@@ -1460,7 +1462,7 @@ export default function CheckoutPage() {
                                             { n: '1', text: 'Confirmez la commande — aucun paiement immédiat requis' },
                                             { n: '2', text: 'Le vendeur accepte et prépare votre commande' },
                                             { n: '3', text: 'Un code de livraison à 6 caractères vous sera communiqué' },
-                                            { n: '4', text: 'À la réception, payez en cash puis donnez votre code au vendeur' },
+                                            { n: '4', text: 'À la réception, vérifiez le produit, payez en cash puis donnez votre code au vendeur' },
                                         ].map(step => (
                                             <div key={step.n} className="flex items-start gap-3">
                                                 <div className="w-5 h-5 rounded-full text-white text-[9px] font-black flex items-center justify-center flex-shrink-0 mt-0.5 bg-amber-500">{step.n}</div>
@@ -1525,6 +1527,8 @@ export default function CheckoutPage() {
                             )}
                         </div>
 
+                        <BuyerProtectionBox cod={selectedPayment === 'cod'} />
+
                         <button
                             type="submit"
                             disabled={
@@ -1539,6 +1543,14 @@ export default function CheckoutPage() {
                         >
                             {loading ? <Loader2 className="animate-spin" /> : <>Confirmer la commande <ArrowRight size={20} /></>}
                         </button>
+
+                        {/* Pour ceux qui hésitent : commander en parlant à quelqu'un (ne remplace pas le bouton ci-dessus) */}
+                        {cart.length > 0 && (
+                            <OrderByWhatsAppButton
+                                items={cart.map(it => ({ name: it.name, price: it.price, quantity: it.quantity || 1, size: it.selectedSize, color: it.selectedColor }))}
+                                hint="Vous hésitez ? Écrivez-nous, on passe la commande avec vous."
+                            />
+                        )}
                     </form>
                 </div>
 

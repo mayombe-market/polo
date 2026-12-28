@@ -10,6 +10,7 @@ const BADGE_ICONS: Record<TrustBadgeId, typeof ShieldCheck> = {
     excellence: Star,
 }
 import type { Metadata } from 'next'
+import { GUARANTEE_TEXT, GUARANTEE_TITLE, MAYOMBE_PHONE_LABEL, MAYOMBE_WHATSAPP_LABEL } from '@/lib/buyerTrust'
 
 export const metadata: Metadata = {
     title: 'Acheter en confiance | Mayombe Market',
@@ -137,6 +138,22 @@ export default function AcheterEnConfiancePage() {
                             <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mt-1 leading-tight">{s.label}</p>
                         </div>
                     ))}
+                </div>
+
+                {/* Garantie Mayombe : produit pas conforme = vous ne payez rien */}
+                <div className="mb-12 rounded-3xl border-2 border-emerald-300 bg-emerald-50 p-6 dark:border-emerald-500/30 dark:bg-emerald-500/5">
+                    <div className="flex items-center gap-3 mb-3">
+                        <div className="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center flex-shrink-0">
+                            <ShieldCheck size={22} />
+                        </div>
+                        <h2 className="text-xl font-black tracking-tight text-emerald-900 dark:text-emerald-200">{GUARANTEE_TITLE}</h2>
+                    </div>
+                    <p className="text-base font-bold leading-relaxed text-emerald-900 dark:text-emerald-100">{GUARANTEE_TEXT}</p>
+                    <ul className="mt-4 space-y-2 text-sm text-emerald-800 dark:text-emerald-300">
+                        <li className="flex items-start gap-2"><CheckCircle size={14} className="mt-0.5 flex-shrink-0" /> Choisissez « Paiement à la livraison » : vous payez seulement quand le produit est dans vos mains.</li>
+                        <li className="flex items-start gap-2"><CheckCircle size={14} className="mt-0.5 flex-shrink-0" /> Le vendeur vous appelle avant de livrer, et vous vérifiez le produit devant le livreur.</li>
+                        <li className="flex items-start gap-2"><CheckCircle size={14} className="mt-0.5 flex-shrink-0" /> Un problème ? Appelez Mayombe au {MAYOMBE_PHONE_LABEL} ou écrivez sur WhatsApp au {MAYOMBE_WHATSAPP_LABEL}.</li>
+                    </ul>
                 </div>
 
                 {/* Nos garanties */}

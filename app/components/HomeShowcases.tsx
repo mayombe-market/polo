@@ -4,14 +4,33 @@ import { catalogImageUrl } from '@/lib/heroImageUrl'
 import { formatNumber } from '@/lib/formatNumber'
 import type { FeaturedShop, ShowcaseProduct } from '@/lib/homeShowcases'
 
-function Heading({ icon, title, hint }: { icon: React.ReactNode; title: string; hint?: string }) {
-    return (
-        <div className="mb-4 flex items-baseline justify-between gap-3">
+function Heading({ icon, title, hint, info }: { icon: React.ReactNode; title: string; hint?: string; info?: string }) {
+    const row = (
+        <div className="flex items-baseline justify-between gap-3">
             <h2 className="flex items-center gap-2 whitespace-nowrap text-xl font-semibold tracking-tight text-neutral-900 md:text-2xl dark:text-white">
                 {icon} {title}
+                {info && (
+                    <span
+                        className="ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full border border-neutral-300 text-[13px] font-bold text-neutral-500 transition-colors group-open:border-orange-500 group-open:bg-orange-500 group-open:text-white dark:border-neutral-600 dark:text-neutral-400"
+                        aria-hidden="true"
+                    >
+                        ?
+                    </span>
+                )}
             </h2>
-            {hint && <span className="text-[13px] font-medium text-orange-600 dark:text-orange-400">{hint}</span>}
+            {hint && <span className="whitespace-nowrap text-[13px] font-medium text-orange-600 dark:text-orange-400">{hint}</span>}
         </div>
+    )
+    if (!info) return <div className="mb-4">{row}</div>
+    return (
+        <details className="group mb-4">
+            <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden" aria-label={`${title} : comment c'est choisi ?`}>
+                {row}
+            </summary>
+            <p className="mt-3 rounded-xl border border-orange-200 bg-orange-50 p-3 text-[14px] leading-relaxed text-neutral-800 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-neutral-200">
+                {info}
+            </p>
+        </details>
     )
 }
 
@@ -54,7 +73,10 @@ export function ClientsLovePodium({ products }: { products: ShowcaseProduct[] })
     const order = [products[1], products[0], products[2]]
     return (
         <section aria-label="Les clients adorent">
-            <Heading icon={<Trophy size={20} className="text-amber-500" aria-hidden="true" />} title="Les clients adorent" hint="En ce moment" />
+            <Heading icon={<Trophy size={20} className="text-amber-500" aria-hidden="true" />} title="Les clients adorent"
+                hint="Top 3"
+                info="Ce classement se fait tout seul, avec les vrais chiffres des dernières semaines : le nombre de personnes qui ont regardé le produit, ses commandes (une commande compte bien plus qu'une visite) et les avis des clients. Personne ne peut payer pour être sur le podium. Les 3 produits viennent toujours de 3 boutiques différentes, et le podium change au fil des jours."
+            />
             <ol className="mx-auto grid max-w-2xl grid-cols-3 items-end gap-3 md:gap-6">
                 {order.map((p, i) => {
                     const cfg = PODIUM[i]
@@ -82,7 +104,10 @@ export function FeaturedShopsList({ shops }: { shops: FeaturedShop[] }) {
     if (shops.length === 0) return null
     return (
         <section aria-label="Boutiques à la une">
-            <Heading icon={<Store size={20} className="text-sky-600" aria-hidden="true" />} title="Boutiques à la une" hint="Vérifiées" />
+            <Heading icon={<Store size={20} className="text-sky-600" aria-hidden="true" />} title="Boutiques à la une"
+                hint="Vérifiées"
+                info="Seules les boutiques vérifiées par Mayombe Market, avec au moins 3 produits en photo, peuvent apparaître ici. Les premières sont celles dont les produits intéressent le plus les clients et dont les fiches sont soignées (plusieurs photos, une description). Personne ne paie pour y être, et l'ordre change un peu chaque jour pour laisser sa chance à chaque boutique."
+            />
             <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
                 {shops.map(s => (
                     <li key={s.id}>

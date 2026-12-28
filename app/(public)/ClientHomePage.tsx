@@ -12,6 +12,8 @@ import { Truck, Store, ArrowRight, ShieldCheck, ChevronLeft, ChevronRight, Packa
 import type { UnifiedHeroSlide } from '@/lib/mergeHeroSlides'
 import { normalizeProductImageUrl } from '@/lib/resolveProductImageUrl'
 import { heroImageUrl, heroImageSrcSet } from '@/lib/heroImageUrl'
+import { ClientsLovePodium, FeaturedShopsList, NewArrivalsRow } from '@/app/components/HomeShowcases'
+import type { FeaturedShop, ShowcaseProduct } from '@/lib/homeShowcases'
 import { formatNumber } from '@/lib/formatNumber'
 
 /** Visuel central « confiance » (hors catalogue) — livraison / soin colis ; remplaçable par une image maison. */
@@ -64,6 +66,8 @@ interface ClientHomePageProps {
     spotlightPair: [any, any] | null
     hasActivePromo: boolean
     trendProducts: any[]
+    /** Vitrines : Nouvel arrivage, podium, Boutiques à la une */
+    showcases?: { newArrivals: ShowcaseProduct[]; podium: ShowcaseProduct[]; shops: FeaturedShop[] }
     homeReviews?: any[]
     platformReviews?: PlatformReview[]
     totalProducts?: number
@@ -94,6 +98,7 @@ export default function ClientHomePage({
     spotlightPair,
     hasActivePromo,
     trendProducts,
+    showcases,
     homeReviews = [],
     platformReviews = [],
     totalProducts = 0,
@@ -370,6 +375,15 @@ export default function ClientHomePage({
             </section>
 
             <div className="mx-auto max-w-[1320px] space-y-24 px-5 pt-10 sm:px-8 lg:px-10 lg:pt-14">
+                {/* Vitrines juste sous le carrousel : Nouvel arrivage, podium, Boutiques à la une */}
+                {showcases && (showcases.newArrivals.length > 0 || showcases.podium.length === 3 || showcases.shops.length > 0) && (
+                    <div className="space-y-12">
+                        <NewArrivalsRow products={showcases.newArrivals} />
+                        <ClientsLovePodium products={showcases.podium} />
+                        <FeaturedShopsList shops={showcases.shops} />
+                    </div>
+                )}
+
                 {/* Sous le hero : livraison | Vendeurs | Retours & Litiges */}
                 <section className="overflow-hidden rounded-2xl border border-neutral-200/80 dark:border-neutral-800">
                     <div className="grid gap-0 bg-neutral-50/80 md:grid-cols-3 dark:bg-neutral-900/50">

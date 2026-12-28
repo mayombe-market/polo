@@ -257,31 +257,73 @@ export default function ClientHomePage({
                                     >
                                         <Link
                                             href={slide.link_url || '/search'}
-                                            className="flex h-full min-h-0 w-full min-w-0 max-w-full flex-1 flex-col overflow-hidden md:flex-row"
+                                            className={`flex h-full min-h-0 w-full min-w-0 max-w-full flex-1 overflow-hidden md:flex-row ${slide.source === 'product' ? 'flex-col-reverse' : 'flex-col'}`}
                                         >
-                                            <div className="flex min-h-0 w-full shrink-0 flex-col justify-center px-8 py-10 md:w-[46%] md:max-w-xl md:py-16 md:pl-12 md:pr-8 lg:pl-20 lg:pr-12">
-                                                <p className="text-[11px] font-semibold uppercase tracking-[0.4em] text-neutral-500">
-                                                    {slide.source === 'campaign' ? 'Sponsorisé' : 'Collection'}
-                                                </p>
-                                                <h2 className="mt-5 text-4xl font-light leading-[1.1] tracking-tight text-neutral-900 dark:text-white md:text-5xl lg:text-[3.25rem]">
-                                                    {slide.title}
-                                                </h2>
-                                                {slide.subtitle ? (
-                                                    <p className="mt-4 max-w-md text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
-                                                        {slide.subtitle}
-                                                    </p>
-                                                ) : null}
-                                                <span className="mt-10 inline-flex w-fit items-center border border-neutral-900 bg-neutral-900 px-10 py-3.5 text-xs font-semibold uppercase tracking-[0.2em] text-white transition hover:bg-white hover:text-neutral-900 dark:border-white dark:bg-white dark:text-neutral-900 dark:hover:bg-transparent dark:hover:text-white">
-                                                    Shop Now
-                                                </span>
+                                            <div className={`flex min-h-0 w-full shrink-0 flex-col justify-center md:w-[46%] md:max-w-xl md:py-16 md:pl-12 md:pr-8 lg:pl-20 lg:pr-12 ${slide.source === 'product' ? 'px-5 pb-5 pt-3' : 'px-8 py-10'}`}>
+                                                {slide.source === 'product' ? (
+                                                    <>
+                                                        <span className={`inline-flex w-fit items-center rounded-full px-3 py-0.5 text-[12px] font-bold ${
+                                                            slide.badge === 'new'
+                                                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
+                                                                : slide.badge === 'shop'
+                                                                    ? 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300'
+                                                                    : 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
+                                                        }`}>
+                                                            {slide.badge === 'new' ? 'Nouvel arrivage' : slide.badge === 'shop' ? 'Boutique à la une' : 'Les clients adorent'}
+                                                        </span>
+                                                        <h2 className="mt-2 line-clamp-2 text-2xl font-light leading-[1.1] tracking-tight text-neutral-900 dark:text-white md:mt-5 md:text-5xl">
+                                                            {slide.title}
+                                                        </h2>
+                                                        <p className="mt-1 text-xl font-black tracking-tight text-orange-600 md:mt-4 md:text-3xl">
+                                                            {formatNumber(slide.price ?? 0)} <span className="text-base font-bold">FCFA</span>
+                                                        </p>
+                                                        {(slide.shop || slide.city) && (
+                                                            <p className="mt-1 truncate text-sm text-neutral-600 dark:text-neutral-400">
+                                                                {[slide.shop && `Boutique ${slide.shop}`, slide.city].filter(Boolean).join(' · ')}
+                                                            </p>
+                                                        )}
+                                                        <p className="mt-1 text-sm font-semibold text-emerald-700 dark:text-emerald-400">Paiement à la livraison</p>
+                                                        <span className="mt-3 inline-flex w-fit items-center gap-2 rounded-full bg-orange-500 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-orange-600 md:mt-8 md:px-7 md:py-3">
+                                                            Voir le produit <ChevronRight size={16} />
+                                                        </span>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <p className="text-[11px] font-semibold uppercase tracking-[0.4em] text-neutral-500">
+                                                            {slide.source === 'campaign' ? 'Sponsorisé' : 'Collection'}
+                                                        </p>
+                                                        <h2 className="mt-5 text-4xl font-light leading-[1.1] tracking-tight text-neutral-900 dark:text-white md:text-5xl lg:text-[3.25rem]">
+                                                            {slide.title}
+                                                        </h2>
+                                                        {slide.subtitle ? (
+                                                            <p className="mt-4 max-w-md text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
+                                                                {slide.subtitle}
+                                                            </p>
+                                                        ) : null}
+                                                        <span className="mt-10 inline-flex w-fit items-center border border-neutral-900 bg-neutral-900 px-10 py-3.5 text-xs font-semibold uppercase tracking-[0.2em] text-white transition hover:bg-white hover:text-neutral-900 dark:border-white dark:bg-white dark:text-neutral-900 dark:hover:bg-transparent dark:hover:text-white">
+                                                            Shop Now
+                                                        </span>
+                                                    </>
+                                                )}
                                             </div>
                                             <div className="relative min-h-[min(33.6vh,304px)] w-full min-w-0 flex-1 overflow-hidden md:min-h-0">
+                                                {/* Photo produit (carrée) : fond flou de la même photo, produit entier par-dessus */}
+                                                {slide.source === 'product' && (
+                                                    <img
+                                                        src={heroImageUrl(slide.img, 640)}
+                                                        alt=""
+                                                        aria-hidden="true"
+                                                        className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-2xl"
+                                                        loading="lazy"
+                                                        decoding="async"
+                                                    />
+                                                )}
                                                 {/* Cadre fixe : l’image ne dépasse pas (cover + clip) */}
                                                 <img
                                                     src={heroImageUrl(slide.img, 960) || '/placeholder-image.svg'}
                                                     srcSet={slide.img ? heroImageSrcSet(slide.img) : undefined}
                                                     alt={slide.title}
-                                                    className="absolute inset-0 box-border h-full w-full max-w-full object-cover object-center"
+                                                    className={`absolute inset-0 box-border h-full w-full max-w-full object-center ${slide.source === 'product' ? 'object-contain p-3 md:p-6' : 'object-cover'}`}
                                                     loading={index === 0 ? 'eager' : 'lazy'}
                                                     fetchPriority={index === 0 ? 'high' : 'low'}
                                                     decoding="async"
@@ -316,6 +358,7 @@ export default function ClientHomePage({
                         <h2 className="mt-4 text-center text-3xl font-light text-neutral-900 dark:text-white md:text-5xl">
                             Découvrez le catalogue
                         </h2>
+                        <p className="mt-3 text-center text-sm font-semibold text-emerald-700 dark:text-emerald-400">Paiement à la livraison · Garantie Mayombe</p>
                         <Link
                             href="/search"
                             className="mt-10 border border-neutral-900 bg-neutral-900 px-10 py-3.5 text-xs font-semibold uppercase tracking-[0.2em] text-white transition hover:bg-white hover:text-neutral-900 dark:border-white dark:bg-white dark:text-neutral-900"

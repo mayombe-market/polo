@@ -128,7 +128,7 @@ export function FeaturedShopsList({ shops }: { shops: FeaturedShop[] }) {
                                     <BadgeCheck size={16} className="flex-none text-emerald-600" aria-label="Boutique vérifiée" />
                                 </p>
                                 <p className="text-[12px] text-neutral-500">
-                                    {[s.city, `${s.productCount} produits`].filter(Boolean).join(' · ')}
+                                    {s.city || 'Congo'}
                                 </p>
                             </div>
                             <div className="flex flex-none gap-1.5">

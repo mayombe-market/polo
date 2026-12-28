@@ -17,6 +17,7 @@ import ProductGallery from '../../../components/ProductGallery'
 import RealEstateGallery from '@/app/components/RealEstateGallery'
 import { normalizeProductImageUrl } from '@/lib/resolveProductImageUrl'
 import AddToCartButton from '../../../components/AddToCartButton'
+import { GuaranteeLine, OrderByWhatsAppButton } from '@/app/components/BuyerTrust'
 import StarRating from '../../../components/StarRating'
 import OrderAction from '../../../components/OrderAction'
 import ShareButtons from '../../../components/ShareButtons'
@@ -1218,6 +1219,17 @@ export default function ProductDetailPage() {
                                     selectedVariant={{ size: selectedSize, color: selectedColor }}
                                 />
                             </div>
+                        </div>
+                    )}
+
+                    {/* ── Confiance : garantie + commander par WhatsApp (en plus des boutons Panier / Commander) ── */}
+                    {!isImmo && (
+                        <div className="relative z-[25] mt-5 space-y-3 pointer-events-auto">
+                            <GuaranteeLine />
+                            <OrderByWhatsAppButton
+                                items={[{ name: product.name, price: Number(effectivePrice), quantity: qty, size: selectedSize || null, color: selectedColor || null, shop: shopName !== 'Boutique' ? shopName : null }]}
+                                pageUrl={typeof window !== 'undefined' ? `${window.location.origin}/product/${product.id}` : undefined}
+                            />
                         </div>
                     )}
 

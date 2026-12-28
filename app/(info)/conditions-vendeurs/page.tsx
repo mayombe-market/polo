@@ -27,6 +27,7 @@ const conditions = [
       "Aucune contrefaçon tolérée",
       "Pas de produits dangereux ou interdits",
       "Produits en bon état et conformes à leur description",
+      "Garantie Mayombe : si le produit livré n'est pas comme sur la photo, le client peut le refuser devant le livreur. En paiement à la livraison, il ne paie rien, même pas la livraison",
     ],
     note: null,
   },
